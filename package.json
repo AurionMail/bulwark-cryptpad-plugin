@@ -4,8 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "locales": "node scripts/sync-locales.mjs",
-    "build": "node scripts/sync-locales.mjs && esbuild src/index.js --bundle --format=cjs --platform=browser --target=es2020 --charset=utf8 --jsx=automatic --outfile=dist/index.js --external:react --external:react-dom --external:react-dom/client --external:react/jsx-runtime --external:@plugin-host --external:@plugin-host/ui && cp manifest.json dist/ && cd dist && rm -f ../cryptpad.zip && zip -q ../cryptpad.zip manifest.json index.js"
+    "build": "esbuild src/index.js --bundle --format=cjs --platform=browser --target=es2020 --charset=utf8 --jsx=automatic --outfile=dist/index.js --external:react --external:react-dom --external:react-dom/client --external:react/jsx-runtime --external:@plugin-host --external:@plugin-host/ui && cp manifest.json dist/ && cd dist && rm -f ../cryptpad.zip && zip -q ../cryptpad.zip manifest.json index.js"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"
