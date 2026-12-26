@@ -3,6 +3,7 @@
 
 import { CpError, errorFromException, mailError } from './errors.js';
 import { joinPath, sanitizeFileName } from './paths.js';
+import { fileBlobToBytes } from './utils.js';
 
 // What the host refuses to hand out from a plugin (see ui.downloadFile).
 const BLOCKED_EXT = new Set(['exe', 'msi', 'bat', 'cmd', 'com', 'scr', 'ps1', 'vbs', 'vbe', 'js', 'jse', 'wsf', 'hta', 'jar',
@@ -23,17 +24,7 @@ export async function downloadToComputer(api, client, entry, { onProgress, signa
   const fileOrBytes = await client.download(entry, { onProgress, signal });
   const contentType = entry.type || 'application/octet-stream';
 
-  let content;
-  if (typeof fileOrBytes === 'string') {
-    content = fileOrBytes;
-  } else if (fileOrBytes instanceof Blob) {
-    // File extends Blob, so this covers both File and Blob
-    content = new Uint8Array(await fileOrBytes.arrayBuffer());
-  } else if (fileOrBytes instanceof ArrayBuffer) {
-    content = new Uint8Array(fileOrBytes);
-  } else {
-    content = fileOrBytes;
-  }
+  const content = await fileBlobToBytes(fileOrBytes);
 
   try {
     await api.ui.downloadFile({
@@ -48,8 +39,9 @@ export async function downloadToComputer(api, client, entry, { onProgress, signa
 
 /** Open the composer with the file attached. */
 export async function attachToNewMessage(api, client, entry, { onProgress, signal } = {}) {
-  const bytes = await client.download(entry, { onProgress, signal });
+  const file = await client.download(entry, { onProgress, signal });
   const type = entry.type || 'application/octet-stream';
+  const bytes = await fileBlobToBytes(file);
   let blob;
   try {
     blob = await api.jmap.uploadBlob(bytes, entry.name, type);

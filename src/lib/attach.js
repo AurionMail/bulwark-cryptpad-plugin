@@ -20,9 +20,11 @@ export async function attachEntries(api, client, entries, { onAttach, onProgress
     if (signal?.aborted) throw new CpError('cancelled');
     const report = (loaded, total) => onProgress?.({ index: i, count: entries.length, name: entry.name, loaded, total: total || entry.size || 0 });
     report(0, entry.size);
-    const bytes = await client.download(entry, { signal, onProgress: report });
+    const file = await client.download(entry, { signal, onProgress: report });
     if (signal?.aborted) throw new CpError('cancelled');
     const type = entry.type || 'application/octet-stream';
+    
+    const bytes = await fileBlobToBytes(file);
     let blob;
     try {
       blob = await api.jmap.uploadBlob(bytes, entry.name, type);
