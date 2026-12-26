@@ -2,7 +2,7 @@
 // used, switch to another one, disconnect.
 
 import { createElement as h, type ReactNode } from 'react';
-import type { ScopedPluginHostApi } from '../lib/login.js';
+import type { ScopedPluginHostApi } from '../lib/auth/login.js';
 import { ConnectionSettings, useConnection } from './connection-ui.js';
 import { PerLogin } from './per-login.js';
 

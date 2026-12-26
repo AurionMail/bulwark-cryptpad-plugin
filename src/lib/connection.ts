@@ -1,6 +1,6 @@
 import { CpError } from './errors.js';
 import { forgetPlaces } from './places.js';
-import { closeSession, getSession, SIGNED_OUT_KEY } from './session.js';
+import { closeSession, getSession, SIGNED_OUT_KEY } from './auth/session.js';
 import type { CryptPadConnection, PluginHostApi, RememberedConnection } from './types.js';
 
 // La connexion CryptPad du compte mail actif.

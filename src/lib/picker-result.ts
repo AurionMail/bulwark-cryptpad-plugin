@@ -5,7 +5,7 @@
 
 import { errorText } from './errors.js';
 import { fileLink } from './links.js';
-import { THEME } from './theme.js';
+import { THEME } from './ressources/theme.js';
 import type { PickerResult, PluginHostApi } from './types.js';
 
 export interface PickerResultCounts {

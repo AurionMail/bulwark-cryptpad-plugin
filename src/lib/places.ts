@@ -16,7 +16,9 @@ interface StoredListing {
   userId: string;
   entries: DriveEntry[];
 }
-
+//1. TODO Replace this by asking a RAM or remove.
+// Le mieux est de suppr cette partie car si on fait le système avec un unique ws dans la frame background, la réponse sera instantannée normalementt.
+//2. Faire le système à choix pour les documents (choix du lien lecteur / éctriture) pour 
 type AccountScope = { origin: string; userId: string };
 
 async function listedPaths(api: PluginHostApi): Promise<string[]> {

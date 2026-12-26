@@ -1,4 +1,4 @@
-import type { CryptPadAuthContext, CryptPadCredentials } from './types.js';
+import type { CryptPadAuthContext, CryptPadCredentials } from '../types.js';
 
 // LE point de branchement de l'authentification CryptPad. C'est la seule
 // fonction à modifier : tout le reste du plugin passe par elle.

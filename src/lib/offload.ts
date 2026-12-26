@@ -7,11 +7,11 @@ import { type CryptPadClient, createClient } from './client.js';
 import { getConnection } from './connection.js';
 import { CpError, isSwitched, switchedError } from './errors.js';
 import { fileLink } from './links.js';
-import { ownApi, type ScopedPluginHostApi } from './login.js';
-import { uploadFolder } from './paths.js';
+import { ownApi, type ScopedPluginHostApi } from './auth/login.js';
+import { uploadFolder } from './drive/paths.js';
 import { uploadInto } from './save.js';
-import { credentialsFor } from './session.js';
-import { THEME } from './theme.js';
+import { credentialsFor } from './auth/session.js';
+import { THEME } from './ressources/theme.js';
 import type { FileLinkItem, OffloadFileInfo, PluginHostApi, PluginSettings } from './types.js';
 
 const MB = 1024 * 1024;

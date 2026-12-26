@@ -13,7 +13,7 @@ import {
 import { createClient } from '../lib/client.js';
 import { errorText, switchedError } from '../lib/errors.js';
 import { getApi } from '../lib/host.js';
-import { onOtherLogin, ownApi } from '../lib/login.js';
+import { onOtherLogin, ownApi } from '../lib/auth/login.js';
 import { AccountDialog, ConnectionDialogBody } from './account-dialog.js';
 import { useConnection } from './connection-ui.js';
 import { OffloadDialog } from './offload-dialog.js';

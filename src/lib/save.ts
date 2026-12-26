@@ -1,7 +1,7 @@
 // Saving mail to CryptPad: one attachment, or the whole message as .eml.
 
 import type { CryptPadClient, UploadOptions } from './client.js';
-import { joinPath, sanitizeFileName, uniqueName } from './paths.js';
+import { joinPath, sanitizeFileName, uniqueName } from './drive/paths.js';
 import type { PluginHostApi } from './types.js';
 import { uploadFile } from './upload.js';
 

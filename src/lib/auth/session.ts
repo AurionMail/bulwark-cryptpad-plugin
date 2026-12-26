@@ -1,9 +1,9 @@
 import { getCryptPadCredentials } from './auth.js';
 import { cryptpadConfig } from './config.js';
-import { CpError, errorFromException, switchedError } from './errors.js';
+import { CpError, errorFromException, switchedError } from '../errors.js';
 import { LOGIN_KEY } from './login.js';
-import { openProxySession } from './proxy-session.js';
-import type { CryptPadCredentials, PluginHostApi, SessionContext } from './types.js';
+import { openProxySession } from '../proxy-session.js';
+import type { CryptPadCredentials, PluginHostApi, SessionContext } from '../types.js';
 
 // Une session CryptPad (via iframe proxy) par frame et par compte mail.
 

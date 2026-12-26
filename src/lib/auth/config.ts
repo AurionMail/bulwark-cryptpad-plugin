@@ -1,5 +1,5 @@
-import { originOf } from './paths.js';
-import type { CryptPadConfig, PluginHostApi, RawConfigInput } from './types.js';
+import { originOf } from '../drive/paths.js';
+import type { CryptPadConfig, PluginHostApi, RawConfigInput } from '../types.js';
 
 // Réglages administrateur.
 

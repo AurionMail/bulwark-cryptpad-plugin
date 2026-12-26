@@ -6,11 +6,11 @@
 
 import { errorText, isSwitched } from './lib/errors.js';
 import { setApi } from './lib/host.js';
-import { noteLogin, ownApi } from './lib/login.js';
+import { noteLogin, ownApi } from './lib/auth/login.js';
 import { offerLargeUpload } from './lib/offload.js';
 import { applyPickerResult, type PickerResultCounts } from './lib/picker-result.js';
 import { emlName } from './lib/save.js';
-import { closeSession } from './lib/session.js';
+import { closeSession } from './lib/auth/session.js';
 import type { ActionContextPayload, OffloadFileInfo, PluginHostApi } from './lib/types.js';
 import { PluginDialog } from './ui/dialog.js';
 import { FilesPage } from './ui/files-page.js';

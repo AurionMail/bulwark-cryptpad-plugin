@@ -24,7 +24,7 @@ import {
 import type { CryptPadClient } from '../lib/client.js';
 import { errorText } from '../lib/errors.js';
 import { formatDate, formatSize } from '../lib/format.js';
-import { breadcrumb, parentPath } from '../lib/paths.js';
+import { breadcrumb, parentPath } from '../lib/drive/paths.js';
 import { readListing, writeListing } from '../lib/places.js';
 import type { DriveEntry, PluginHostApi, TranslateFn } from '../lib/types.js';
 

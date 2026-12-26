@@ -3,7 +3,7 @@
 
 import type { CryptPadClient, UploadOptions } from './client.js';
 import { CpError, errorFromException, mailError } from './errors.js';
-import { joinPath, sanitizeFileName } from './paths.js';
+import { joinPath, sanitizeFileName } from './drive/paths.js';
 import type { DriveEntry, PluginHostApi } from './types.js';
 import { fileBlobToBytes } from './utils.js';
 

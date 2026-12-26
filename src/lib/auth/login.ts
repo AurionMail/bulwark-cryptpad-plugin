@@ -6,8 +6,8 @@
 // which one is active. The background writes it (noteLogin), after a switch
 // with the time, which all frames of the plugin hear.
 
-import { switchedError } from './errors.js';
-import type { OpenDialogOptions, PluginHostApi } from './types.js';
+import { switchedError } from '../errors.js';
+import type { OpenDialogOptions, PluginHostApi } from '../types.js';
 
 export const LOGIN_KEY = 'login';
 

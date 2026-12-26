@@ -1,4 +1,4 @@
-import type { DriveEntry } from './types.js';
+import type { DriveEntry } from '../types.js';
 
 /** Dossiers d'abord, puis par nom dans la langue de l'utilisateur. */
 export function sortEntries(entries: Iterable<DriveEntry>, locale?: string): DriveEntry[] {

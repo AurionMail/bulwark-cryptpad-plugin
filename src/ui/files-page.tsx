@@ -36,7 +36,7 @@ import {
   downloadToComputer,
 } from '../lib/files.js';
 import { formatSize } from '../lib/format.js';
-import type { ScopedPluginHostApi } from '../lib/login.js';
+import type { ScopedPluginHostApi } from '../lib/auth/login.js';
 import { uploadInto } from '../lib/save.js';
 import type { DriveEntry } from '../lib/types.js';
 import { BrowserList, browserBar, useBrowser } from './browser.js';

@@ -1,7 +1,7 @@
 // Share links as the webmail's file links: a row per file with a Download
 // button, in one block at the end of the message (api.composer.addFileLinks).
 
-import { FILE_ICONS } from './pictures.js';
+import { FILE_ICONS } from './ressources/pictures.js';
 import type { FileLinkItem, ShareLinkInput, TranslateFn } from './types.js';
 
 const BY_EXTENSION: Record<string, string> = {

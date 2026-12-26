@@ -1,5 +1,5 @@
 import { uniqueName } from './paths.js';
-import type { DriveEntry, DriveTree, DriveTreeNode } from './types.js';
+import type { DriveEntry, DriveTree, DriveTreeNode } from '../types.js';
 
 // L'arbre brut du drive CryptPad vu comme des chemins "/dossier/fichier".
 

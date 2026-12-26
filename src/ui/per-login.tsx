@@ -3,7 +3,7 @@
 
 import { Fragment, createElement as h, type ReactNode, useEffect, useState } from 'react';
 import { getApi } from '../lib/host.js';
-import { onOtherLogin, type ScopedPluginHostApi, ownApi } from '../lib/login.js';
+import { onOtherLogin, type ScopedPluginHostApi, ownApi } from '../lib/auth/login.js';
 
 export interface PerLoginProps {
   render: (api: ScopedPluginHostApi) => ReactNode;

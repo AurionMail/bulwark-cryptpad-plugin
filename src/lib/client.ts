@@ -1,8 +1,8 @@
-import { indexDrive } from './drive.js';
+import { indexDrive } from './drive/drive.js';
 import { CpError, errorFromException } from './errors.js';
-import { baseName, joinPath, normalizePath, parentPath } from './paths.js';
-import { getSession } from './session.js';
-import { sortEntries } from './sort.js';
+import { baseName, joinPath, normalizePath, parentPath } from './drive/paths.js';
+import { getSession } from './auth/session.js';
+import { sortEntries } from './drive/sort.js';
 import type {
   CryptPadConnection,
   DriveEntry,
