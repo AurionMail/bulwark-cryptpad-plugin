@@ -20,7 +20,10 @@
     "ui:download-file"
   ],
   "entrypoint": "index.js",
-  "minAppVersion": "1.26.0",
+  "frameOrigins": [
+    "https://pad.aurionmail.org"
+  ],
+  "minAppVersion": "1.25.0",
   "configSchema": {
     "publicUrl": {
       "type": "string",

@@ -15,6 +15,7 @@
  * @param {{ api: object, serverUrl: string }} context
  */
 export async function getCryptPadCredentials({ api, serverUrl }) {
-  // TODO : brancher ici l'obtention des identifiants.
-  return null;
+  // TODO : placeholder tokens
+  return { sso: true, seed: 'vm0zvj5iemz9nub3ccwqcztxaa0xpfmw' , password: '521406b8c0fb0c8b57e9f1a804adf909f9963e2740fed0f4fe8d43c7818abef7' , sessionToken: 'RecIFhifsiXi9LOKtBbu969sS3ZVPjqi' }
+
 }
