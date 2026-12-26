@@ -15,8 +15,6 @@
     "minimatch": "~11.0.1"
   },
   "dependencies": {
-    "@aurionmail/cryptpad-browser-sdk": "^0.1.5",
-    "chainpad-crypto": "^0.3.0",
-    "tweetnacl": "^1.0.3"
+    "@aurionmail/cryptpad-browser-sdk": "^0.1.5"
   }
 }
