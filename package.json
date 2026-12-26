@@ -12,8 +12,5 @@
   "overrides": {
     "minimist": "~1.2.3",
     "minimatch": "~11.0.1"
-  },
-  "dependencies": {
-    "@aurionmail/cryptpad-browser-sdk": "^0.1.5"
   }
 }

@@ -1,10 +1,10 @@
-// Une session CryptPad (SDK) par frame et par compte mail.
+// Une session CryptPad (via iframe proxy) par frame et par compte mail.
 
-import { createCryptPadSDK } from '@aurionmail/cryptpad-browser-sdk';
 import { getCryptPadCredentials } from './auth.js';
 import { cryptpadConfig } from './config.js';
 import { CpError, errorFromException, switchedError } from './errors.js';
 import { LOGIN_KEY } from './login.js';
+import { openProxySession } from './proxy-session.js';
 
 export const SIGNED_OUT_KEY = 'signedOut';
 const CONNECT_TIMEOUT_MS = 45_000;
@@ -27,17 +27,24 @@ async function open(api) {
   const credentials = await credentialsFor(api);
   if (!credentials) throw new CpError('not_connected');
   const config = await cryptpadConfig(api);
-  const sdk = createCryptPadSDK({
-    serverUrl: config.serverUrl, loginSalt: config.loginSalt, websocketPath: config.websocketPath,
-  });
-  const connecting = credentials.sso ? sdk.connectWithSSO(credentials) : sdk.connect(credentials);
+
+  const controller = new AbortController();
+  const connecting = openProxySession({ config, credentials, signal: controller.signal });
+
   let timer;
   let late = false;
   connecting.then((s) => { if (late) s.close(); }, () => {});
+
   try {
     const session = await Promise.race([
       connecting,
-      new Promise((_, reject) => { timer = setTimeout(() => { late = true; reject(new CpError('timeout')); }, CONNECT_TIMEOUT_MS); }),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          late = true;
+          controller.abort();
+          reject(new CpError('timeout'));
+        }, CONNECT_TIMEOUT_MS);
+      }),
     ]);
     return { session, config, user: credentials.label || credentials.username || 'SSO', uploads: Promise.resolve() };
   } catch (err) {

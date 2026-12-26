@@ -1,9 +1,8 @@
 // Le drive CryptPad de l'utilisateur, sous l'interface qu'attend le plugin.
 
-import { downloadFile } from './blob.js';
 import { indexDrive } from './drive.js';
 import { CpError, errorFromException } from './errors.js';
-import { baseName, joinPath, normalizePath, parentPath } from './paths.js';
+import { baseName, normalizePath, parentPath, joinPath } from './paths.js';
 import { getSession } from './session.js';
 import { sortEntries } from './sort.js';
 
@@ -11,9 +10,12 @@ export function createClient(api, conn) {
   const { origin } = conn;
 
   /** La session et l'index à jour du drive. */
-  async function drive() {
+  async function drive({ refresh = false } = {}) {
     const ctx = await getSession(api);
-    return { ctx, entries: indexDrive(ctx.session.getDriveTree()) };
+    const tree = refresh && ctx.session.refreshDriveTree
+      ? await ctx.session.refreshDriveTree()
+      : ctx.session.getDriveTree();
+    return { ctx, entries: indexDrive(tree) };
   }
 
   async function need(path) {
@@ -32,7 +34,7 @@ export function createClient(api, conn) {
 
     async list(path, locale) {
       const self = normalizePath(path);
-      const { entries } = await drive();
+      const { entries } = await drive({ refresh: true });
       if (!entries.get(self)?.isFolder) throw new CpError('not_found');
       return sortEntries([...entries.values()].filter((e) => e.path !== self && parentPath(e.path) === self), locale);
     },
@@ -77,9 +79,9 @@ export function createClient(api, conn) {
       }
     },
 
-    async download(entry, opts = {}) {
+    async download(entry) {
       const { ctx, entry: fresh } = await need(entry.path);
-      return guard(() => downloadFile(ctx.config.serverUrl, fresh, opts));
+      return guard(() => ctx.session.downloadFile(fresh.keys));
     },
 
     /**
@@ -95,7 +97,6 @@ export function createClient(api, conn) {
           name: baseName(path),
           path: folder.keys.slice(1),
           onPending: () => true,
-          // Lever ici est le seul moyen d'interrompre le SDK.
           onProgress: (percent) => { check(); onProgress?.(Math.round(file.size * percent / 100), file.size); },
         }));
       };
@@ -113,7 +114,6 @@ export function createClient(api, conn) {
     /** Le lien CryptPad du fichier : la clé est dedans, quiconque l'a peut lire. */
     async share(path) {
       const { ctx, entry } = await need(path);
-      // Ni les dossiers, ni les fichiers à mot de passe.
       if (entry.isFolder || entry.password) throw new CpError('share_forbidden');
       return { url: ctx.config.publicUrl + entry.href, name: entry.name };
     },
