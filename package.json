@@ -4,13 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/index.js --bundle --format=cjs --platform=browser --target=es2020 --charset=utf8 --jsx=automatic --outfile=dist/index.js --external:react --external:react-dom --external:react-dom/client --external:react/jsx-runtime --external:@plugin-host --external:@plugin-host/ui && cp manifest.json dist/ && cd dist && rm -f ../cryptpad.zip && zip -q ../cryptpad.zip manifest.json index.js"
+    "typecheck": "tsc --noEmit",
+    "build": "esbuild src/index.ts --bundle --format=cjs --platform=browser --target=es2020 --charset=utf8 --jsx=automatic --outfile=dist/index.js --external:react --external:react-dom --external:react-dom/client --external:react/jsx-runtime --external:@plugin-host --external:@plugin-host/ui && cp manifest.json dist/ && cd dist && rm -f ../cryptpad.zip && zip -q ../cryptpad.zip manifest.json index.js"
   },
   "devDependencies": {
-    "esbuild": "^0.28.2"
-  },
-  "overrides": {
-    "minimist": "~1.2.3",
-    "minimatch": "~11.0.1"
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
   }
 }
