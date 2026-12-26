@@ -1,11 +1,11 @@
-// "Save to Nextcloud": pick a folder (or make one), then save an attachment
+// "Save to CryptPad": pick a folder (or make one), then save an attachment
 // or the whole message there.
 
 import { createElement as h, useEffect, useRef, useState } from 'react';
 import {
   DialogButtons, ProgressBar, Row, Stack, Text, ToolbarButton,
 } from '@plugin-host/ui';
-import { NcError, errorText } from '../lib/errors.js';
+import { CpError, errorText } from '../lib/errors.js';
 import { createFolder } from '../lib/files.js';
 import { SAVE_FOLDER_KEY, saveAttachment, saveMessage } from '../lib/save.js';
 import { BrowserList, browserBar, useBrowser } from './browser.js';
@@ -24,7 +24,7 @@ export function SaveDialog({ api, client, onResult, report, kind, emailId, accou
   }, []);
 
   const fail = (err) => {
-    if (err instanceof NcError && err.code === 'cancelled') { setState({ phase: 'pick' }); return; }
+    if (err instanceof CpError && err.code === 'cancelled') { setState({ phase: 'pick' }); return; }
     report?.(err);
     setState({ phase: 'error', error: err });
   };

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Copy locales/<lang>.json into manifest.json "locales", in a fixed order.
-//   node nextcloud/scripts/sync-locales.mjs          write
-//   node nextcloud/scripts/sync-locales.mjs --check  fail if they differ
+//   node scripts/sync-locales.mjs          write
+//   node scripts/sync-locales.mjs --check  fail if they differ
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +16,7 @@ for (const file of readdirSync(path.join(DIR, 'locales')).filter((f) => f.endsWi
 const next = JSON.stringify({ ...manifest, locales }, null, 2) + '\n';
 if (process.argv.includes('--check')) {
   if (readFileSync(manifestPath, 'utf8') !== next) {
-    console.error('manifest.json locales are stale: run node nextcloud/scripts/sync-locales.mjs');
+    console.error('manifest.json locales are stale: run node scripts/sync-locales.mjs');
     process.exit(1);
   }
 } else {

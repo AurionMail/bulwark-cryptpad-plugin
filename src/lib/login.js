@@ -12,7 +12,6 @@ export const LOGIN_KEY = 'login';
 
 /** The calls that read, keep or send something of the active account, or open a dialog about it. */
 const ACCOUNT_CALLS = {
-  proxy: ['fetch', 'connect', 'accounts', 'disconnect'],
   storage: ['get', 'set', 'remove'],
   email: ['get', 'getRaw', 'getAttachment'],
   jmap: ['uploadBlob'],

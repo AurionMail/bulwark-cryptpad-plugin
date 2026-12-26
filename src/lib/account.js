@@ -1,6 +1,6 @@
-// How the plugin names the connected Nextcloud account. It is whoever was
-// signed in on Nextcloud's page when the user connected, which can be a
-// different person than the mail account, so the text names Nextcloud and
+// How the plugin names the connected CryptPad account. It is whoever was
+// signed in on CryptPad's page when the user connected, which can be a
+// different person than the mail account, so the text names CryptPad and
 // both the display name and the login.
 
 import { hostOf } from './format.js';
@@ -13,7 +13,7 @@ export function accountName(conn) {
   return name || login;
 }
 
-/** "Connected to Nextcloud at cloud.example.com as Alice Example (alice)". */
+/** "Connected to CryptPad at cloud.example.com as Alice Example (alice)". */
 export function connectedText(t, conn) {
   return t('connect.account', { host: hostOf(conn?.origin), user: accountName(conn) });
 }

@@ -1,4 +1,4 @@
-// The Nextcloud file browser shared by the file picker, the folder picker
+// The CryptPad file browser shared by the file picker, the folder picker
 // and the Files page: the listing state (folder, recent files, search) and
 // the parts that show it, drawn with the app's UI kit like the Files app.
 
@@ -46,7 +46,7 @@ export function useBrowser({ api, client, path, reloadKey = 0, onError }) {
     const same = shownKey.current === key;
     shownKey.current = key;
     setState((s) => ({ loading: true, error: null, entries: same ? s.entries : [] }));
-    // A folder seen before draws at once while Nextcloud is asked again.
+    // A folder seen before draws at once while CryptPad is asked again.
     if (view === 'files' && !same) {
       void readListing(api, client, path).then((entries) => {
         if (seq.current === mine && entries) setState((s) => (s.loading && !s.entries.length ? { ...s, entries } : s));
@@ -143,8 +143,8 @@ export function BrowserList({ api, browser, mode, selected, onNavigate, onToggle
     body = shown.map((entry) => {
       const isSelected = selected?.has(entry.path) ?? false;
       const pickable = entry.isFolder || mode !== 'folder';
-      const size = entry.isFolder ? '' : formatSize(entry.size, locale);
-      const meta = columns ? [size, formatDate(entry.modified, locale)] : entry.isFolder ? undefined : [size];
+      const size = entry.size ? formatSize(entry.size, locale) : '';
+      const meta = columns ? [size, formatDate(entry.modified, locale)] : size ? [size] : undefined;
       const parent = parentPath(entry.path);
       const where = flat ? (parent === '/' ? t('browser.home') : parent) : undefined;
       const tickable = mode === 'files' && !entry.isFolder;

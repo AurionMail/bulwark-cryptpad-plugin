@@ -25,24 +25,6 @@ export function formatDate(ms, locale) {
   }
 }
 
-/** A YYYY-MM-DD day written out. */
-export function formatDay(day, locale) {
-  const [y, m, d] = String(day).split('-').map(Number);
-  try {
-    return new Intl.DateTimeFormat(locale || undefined, { dateStyle: 'long' }).format(new Date(y, m - 1, d));
-  } catch {
-    return String(day);
-  }
-}
-
-/** The date `days` from `now`, as YYYY-MM-DD in local time; '' for 0 or less. */
-export function dateInDays(days, now = new Date()) {
-  const n = Math.floor(Number(days) || 0);
-  if (n <= 0) return '';
-  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + n);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
 /** The host of an origin, for messages. */
 export function hostOf(origin) {
   try { return new URL(origin).host; } catch { return String(origin ?? ''); }

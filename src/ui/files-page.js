@@ -1,4 +1,4 @@
-// The Nextcloud page (api.ui.setPages, slot "app-page"), laid out like the
+// The CryptPad page (api.ui.setPages, slot "app-page"), laid out like the
 // Files app: a toolbar with the path, search and actions, the files below.
 // Upload, download, share, and attach a file to a new message.
 
@@ -7,8 +7,7 @@ import {
   Alert, EmptyState, Button, ListRow, Page, ProgressBar, RowAction, Stack, Text, Toolbar, ToolbarButton, ToolbarSpacer, useSlotProps,
 } from '@plugin-host/ui';
 import { createClient } from '../lib/client.js';
-import { discardUpload } from '../lib/chunked.js';
-import { NcError, errorText, isSwitched } from '../lib/errors.js';
+import { CpError, errorText, isSwitched } from '../lib/errors.js';
 import { formatSize } from '../lib/format.js';
 import { attachToNewMessage, canDownload, createFolder, downloadToComputer } from '../lib/files.js';
 import { accountName } from '../lib/account.js';
@@ -69,7 +68,7 @@ function FilesBrowser({ api, client, connection }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const inputRef = useRef(null);
   const controllers = useRef(new Map());
-  // The proxy can reject simultaneous browser uploads. Keep one in flight.
+  // Keep one upload in flight.
   const pendingUploads = useRef(new Set());
   const uploadQueue = useRef(Promise.resolve());
   const browser = useBrowser({ api, client, path, reloadKey, onError: connection.report });
@@ -81,7 +80,7 @@ function FilesBrowser({ api, client, connection }) {
     told.current = true;
   };
   const fail = (err) => {
-    if (err instanceof NcError && err.code === 'cancelled') return;
+    if (err instanceof CpError && err.code === 'cancelled') return;
     if (isSwitched(err)) { tellSwitched(err); return; }
     connection.report(err);
     api.toast.error(errorText(t, err));
@@ -103,7 +102,7 @@ function FilesBrowser({ api, client, connection }) {
       update(job.id, { state: 'done', loaded: job.file.size });
       setReloadKey((k) => k + 1);
     } catch (err) {
-      if (err instanceof NcError && err.code === 'cancelled') update(job.id, { state: 'paused' });
+      if (err instanceof CpError && err.code === 'cancelled') update(job.id, { state: 'paused' });
       else if (isSwitched(err)) tellSwitched(err);
       else { connection.report(err); update(job.id, { state: 'error', error: err }); }
     } finally {
@@ -184,10 +183,8 @@ function FilesBrowser({ api, client, connection }) {
       else controllers.current.get(j.id)?.abort();
     },
     onResume: (j) => enqueueUpload(jobs.find((x) => x.id === j.id) ?? j),
-    onDiscard: async (j) => {
+    onDiscard: (j) => {
       pendingUploads.current.delete(j.id);
-      const latest = jobs.find((x) => x.id === j.id) ?? j;
-      if (latest.state !== 'done' && latest.target) await discardUpload(api, client, latest.file, latest.target).catch(() => {});
       setJobs((list) => list.filter((x) => x.id !== j.id));
     },
   }));
@@ -210,7 +207,7 @@ function FilesBrowser({ api, client, connection }) {
   h(Page, { flush: true },
     h('input', {
       ref: inputRef, type: 'file', multiple: true, hidden: true, 'aria-hidden': 'true', tabIndex: -1,
-      'data-testid': 'nc-upload-input',
+      'data-testid': 'cp-upload-input',
       onChange: (e) => { if (e.target.files?.length) addFiles(e.target.files); e.target.value = ''; },
     }),
     toolbar,

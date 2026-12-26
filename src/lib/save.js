@@ -1,6 +1,6 @@
-// Saving mail to Nextcloud: one attachment, or the whole message as .eml.
+// Saving mail to CryptPad: one attachment, or the whole message as .eml.
 
-import { uploadFile } from './chunked.js';
+import { uploadFile } from './upload.js';
 import { joinPath, sanitizeFileName, uniqueName } from './paths.js';
 
 export const SAVE_FOLDER_KEY = 'saveFolder';
@@ -36,14 +36,14 @@ export function emlName(subject) {
 /** A message in a team or shared mailbox is read from that account. */
 const account = (accountId) => (accountId ? [accountId] : []);
 
-/** Save one attachment of a message. Resolves to the path in Nextcloud. */
+/** Save one attachment of a message. Resolves to the path in CryptPad. */
 export async function saveAttachment(api, client, { emailId, accountId, blobId, name }, folder, { onProgress, signal } = {}) {
   const data = await api.email.getAttachment(emailId, blobId, ...account(accountId));
   const blob = new Blob([data.data], { type: data.type || 'application/octet-stream' });
   return uploadInto(api, client, Object.assign(blob, { name: data.name }), folder, name || data.name || 'attachment', { onProgress, signal });
 }
 
-/** Save the message's source as an .eml file. Resolves to the path in Nextcloud. */
+/** Save the message's source as an .eml file. Resolves to the path in CryptPad. */
 export async function saveMessage(api, client, { emailId, accountId, name }, folder, { onProgress, signal } = {}) {
   const raw = await api.email.getRaw(emailId, ...account(accountId));
   const blob = new Blob([raw], { type: 'message/rfc822' });

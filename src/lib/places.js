@@ -1,6 +1,6 @@
 // The folders this browser remembers for the connected account: the listings
 // seen last, so a folder draws at once and refreshes (`listing:<path>`), and
-// where the picker and Save to Nextcloud were. Disconnecting forgets them.
+// where the picker and Save to CryptPad were. Disconnecting forgets them.
 
 import { SAVE_FOLDER_KEY } from './save.js';
 

@@ -1,4 +1,4 @@
-// The plugin's section in Settings: connect, see which Nextcloud account is
+// The plugin's section in Settings: connect, see which CryptPad account is
 // used, switch to another one, disconnect.
 
 import { createElement as h } from 'react';

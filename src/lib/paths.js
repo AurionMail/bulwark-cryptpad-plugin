@@ -1,4 +1,4 @@
-// Paths inside the user's Nextcloud and the WebDAV URLs for them.
+// Paths inside the user's CryptPad drive.
 //
 // A path is always absolute inside the user's files, "/" for the root,
 // without a trailing slash: "/Documents/Invoices".
@@ -42,42 +42,7 @@ export function breadcrumb(path) {
   return crumbs;
 }
 
-/** Percent-encode each segment, keep the slashes. */
-export function encodePath(path) {
-  return normalizePath(path).split('/').map((s) => encodeURIComponent(s)).join('/');
-}
-
-export function davFilesUrl(origin, userId, path) {
-  const p = normalizePath(path);
-  return `${origin}/remote.php/dav/files/${encodeURIComponent(userId)}${p === '/' ? '/' : encodePath(p)}`;
-}
-
-export function davUploadsUrl(origin, userId, uploadId, chunk) {
-  const base = `${origin}/remote.php/dav/uploads/${encodeURIComponent(userId)}/${encodeURIComponent(uploadId)}`;
-  return chunk === undefined ? base : `${base}/${encodeURIComponent(chunk)}`;
-}
-
-/**
- * The file path for an href from a WebDAV answer, or null when the href is
- * not inside this user's files. Nextcloud may live under a sub-path
- * ("/cloud/remote.php/..."), and the href may be a full URL.
- */
-export function hrefToPath(href, userId) {
-  let pathname = String(href ?? '');
-  try { pathname = new URL(pathname, 'http://x').pathname; } catch { return null; }
-  const marker = '/remote.php/dav/files/';
-  const i = pathname.indexOf(marker);
-  if (i < 0) return null;
-  try {
-    // Servers differ in which characters of the user id they encode.
-    const [user, ...rest] = pathname.slice(i + marker.length).split('/').map((s) => decodeURIComponent(s));
-    return user === String(userId) ? normalizePath(rest.join('/')) : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Nextcloud takes names up to 250 bytes; this leaves room for " (2)". */
+/** Names are kept under 250 bytes; this leaves room for " (2)". */
 const MAX_NAME_BYTES = 240;
 const byteLength = (s) => new TextEncoder().encode(s).length;
 
@@ -96,7 +61,7 @@ function shortenName(name) {
   return stem.trimEnd() + ext;
 }
 
-/** A file name Nextcloud accepts: no slashes, no control characters, not empty, not too long. */
+/** A clean file name: no slashes, no control characters, not empty, not too long. */
 export function sanitizeFileName(name, fallback = 'file') {
   const cleaned = String(name ?? '')
     // eslint-disable-next-line no-control-regex

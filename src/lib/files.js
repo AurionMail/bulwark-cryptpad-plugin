@@ -1,7 +1,7 @@
 // Actions of the Files page that don't need React: download a file to the
 // computer, attach it to a new message, upload with resume.
 
-import { NcError, errorFromException, mailError } from './errors.js';
+import { CpError, errorFromException, mailError } from './errors.js';
 import { joinPath, sanitizeFileName } from './paths.js';
 
 // What the host refuses to hand out from a plugin (see ui.downloadFile).
@@ -16,9 +16,9 @@ export function canDownload(entry) {
   return !BLOCKED_EXT.has(ext) && !BLOCKED_TYPE.test(entry?.type ?? '');
 }
 
-/** Download a file from Nextcloud to the user's computer. */
+/** Download a file from CryptPad to the user's computer. */
 export async function downloadToComputer(api, client, entry, { onProgress, signal } = {}) {
-  if (!canDownload(entry)) throw new NcError('forbidden', { detail: 'file type' });
+  if (!canDownload(entry)) throw new CpError('forbidden', { detail: 'file type' });
   const bytes = await client.download(entry, { onProgress, signal });
   try {
     await api.ui.downloadFile({ content: bytes, filename: entry.name, contentType: entry.type || 'application/octet-stream' });

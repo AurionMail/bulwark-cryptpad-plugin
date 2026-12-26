@@ -1,13 +1,7 @@
 // Share links as the webmail's file links: a row per file with a Download
 // button, in one block at the end of the message (api.composer.addFileLinks).
 
-import { formatDay } from './format.js';
 import { FILE_ICONS } from './pictures.js';
-
-/** Nextcloud's address that downloads a share at once: a file as it is, a folder as a ZIP, after the password if it has one. */
-export function downloadUrl(shareUrl) {
-  return `${String(shareUrl).replace(/\/+$/, '')}/download`;
-}
 
 const BY_EXTENSION = {
   'application-pdf': 'pdf',
@@ -27,7 +21,7 @@ const BY_EXTENSION = {
 };
 const ICON_OF = Object.fromEntries(Object.entries(BY_EXTENSION).flatMap(([icon, list]) => list.split(' ').map((ext) => [ext, icon])));
 
-/** The picture Nextcloud's file list has for it. The browser often knows no type for a picked file. */
+/** The picture for the file type. The browser often knows no type for a picked file. */
 export function fileIcon({ name = '', type = '', isFolder = false }) {
   if (isFolder) return FILE_ICONS.folder;
   const extension = /\.([^.]+)$/.exec(name)?.[1].toLowerCase() ?? '';
@@ -35,15 +29,7 @@ export function fileIcon({ name = '', type = '', isFolder = false }) {
   return FILE_ICONS[ICON_OF[extension] ?? (['image', 'video', 'audio', 'text', 'font'].includes(family) ? family : 'file')];
 }
 
-/** A share as a file link, with expiry and (when wanted) the password in the sender's language. */
-export function fileLink(t, link, locale) {
-  const password = link.password && link.includePassword ? t('links.password', { password: link.password }) : '';
-  return {
-    name: link.name,
-    url: downloadUrl(link.url),
-    icon: fileIcon(link),
-    ...(link.size ? { size: link.size } : {}),
-    ...(link.expireDate ? { until: t('links.until', { date: formatDay(link.expireDate, locale).replace(/ /g, '\u00a0') }) } : {}),
-    ...(password ? { note: password.charAt(0).toLocaleUpperCase(locale) + password.slice(1) } : {}),
-  };
+/** A share as a file link. */
+export function fileLink(t, link) {
+  return { name: link.name, url: link.url, icon: fileIcon(link), ...(link.size ? { size: link.size } : {}) };
 }
