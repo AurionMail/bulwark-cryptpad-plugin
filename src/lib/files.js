@@ -19,9 +19,28 @@ export function canDownload(entry) {
 /** Download a file from CryptPad to the user's computer. */
 export async function downloadToComputer(api, client, entry, { onProgress, signal } = {}) {
   if (!canDownload(entry)) throw new CpError('forbidden', { detail: 'file type' });
-  const bytes = await client.download(entry, { onProgress, signal });
+
+  const fileOrBytes = await client.download(entry, { onProgress, signal });
+  const contentType = entry.type || 'application/octet-stream';
+
+  let content;
+  if (typeof fileOrBytes === 'string') {
+    content = fileOrBytes;
+  } else if (fileOrBytes instanceof Blob) {
+    // File extends Blob, so this covers both File and Blob
+    content = new Uint8Array(await fileOrBytes.arrayBuffer());
+  } else if (fileOrBytes instanceof ArrayBuffer) {
+    content = new Uint8Array(fileOrBytes);
+  } else {
+    content = fileOrBytes;
+  }
+
   try {
-    await api.ui.downloadFile({ content: bytes, filename: entry.name, contentType: entry.type || 'application/octet-stream' });
+    await api.ui.downloadFile({
+      content,
+      filename: entry.name,
+      contentType,
+    });
   } catch (err) {
     throw errorFromException(err, signal);
   }
