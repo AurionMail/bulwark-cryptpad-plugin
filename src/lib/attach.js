@@ -3,6 +3,7 @@
 // composer) or as share links.
 
 import { CpError, mailError } from './errors.js';
+import { fileBlobToBytes } from './utils.js';
 
 function randomId() {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
