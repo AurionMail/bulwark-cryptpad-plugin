@@ -47,8 +47,10 @@ export type RememberedConnection =
 
 export interface DriveFileData {
   channel?: string;
+  answersChannel?: string;
   fileType?: string;
   href?: string;
+  roHref?: string;
   owners?: string[];
   title?: string;
   filename?: string;
@@ -79,6 +81,7 @@ export interface DriveEntry {
   type: string;
   modified: number;
   href?: string;
+  roHref?: string;
   channel?: string;
   password?: string;
 }

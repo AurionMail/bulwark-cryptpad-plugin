@@ -50,6 +50,7 @@ export interface ShareDialogProps {
   onResult: (result: DialogResult | null) => void;
   report?: (err: unknown) => void;
   path: string;
+  roPath?: string;
   name?: string;
 }
 

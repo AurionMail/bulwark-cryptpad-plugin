@@ -19,10 +19,29 @@ type DownloadableClient = CryptPadClient & {
   download(entry: DriveEntry, options?: UploadOptions): Promise<File | Blob | Uint8Array | ArrayBuffer>;
 };
 
+const CRYPTPAD_BLOCKED_EXT = new Set([
+  '.cryptpad.odt',
+  '.cryptpad.db',
+  '.cryptpad.svg',
+  '.cryptpad.txt',
+  '.cryptpad.ods',
+]);
+
+function hasBlockedCryptPadExt(name: string): boolean {
+  const lower = name.trim().toLowerCase();
+  for (const ext of CRYPTPAD_BLOCKED_EXT) {
+    if (lower.endsWith(ext)) return true;
+  }
+  return false;
+}
+
 /** Whether the webmail lets a plugin hand this file to the user as a download. */
 export function canDownload(entry: Partial<DriveEntry> | null | undefined): boolean {
   const name = String(entry?.name ?? '');
-  const ext = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1).toLowerCase() : '';
+  if (hasBlockedCryptPadExt(name)) return false;
+
+  const lastDot = name.lastIndexOf('.');
+  const ext = lastDot >= 0 ? name.slice(lastDot + 1).toLowerCase() : '';
   return !BLOCKED_EXT.has(ext) && !BLOCKED_TYPE.test(entry?.type ?? '');
 }
 

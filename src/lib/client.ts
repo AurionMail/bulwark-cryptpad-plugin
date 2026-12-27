@@ -30,7 +30,7 @@ export interface CryptPadClient {
   download(entry: Pick<DriveEntry, 'path'>): Promise<File>;
   upload(path: string, file: File | Blob, options?: UploadOptions): Promise<UploadFileResult>;
   remove(path: string): Promise<void>;
-  share(path: string): Promise<{ url: string; name: string }>;
+  share(path: string, ro?: boolean): Promise<{ url: string; name: string }>;
   webUrl(entry: Pick<DriveEntry, 'isFolder' | 'href'>): string;
   joinPath: typeof joinPath;
 }
@@ -48,6 +48,7 @@ export function createClient(api: PluginHostApi, conn: Pick<CryptPadConnection, 
       refresh && ctx.session.refreshDriveTree
         ? await ctx.session.refreshDriveTree()
         : ctx.session.getDriveTree();
+        console.log('tree', tree);
     return { ctx, entries: indexDrive(tree) };
   }
 
@@ -164,10 +165,14 @@ export function createClient(api: PluginHostApi, conn: Pick<CryptPadConnection, 
     },
 
     /** Le lien CryptPad du fichier : la clé est dedans, quiconque l'a peut lire. */
-    async share(path) {
+    async share(path, ro = false) {
       const { ctx, entry } = await need(path);
+      if (ro && entry.roHref){
+        return { url: ctx.config.publicUrl + entry.roHref, name: entry.name };
+      }else{
       if (entry.isFolder || entry.password) throw new CpError('share_forbidden');
       return { url: ctx.config.publicUrl + entry.href, name: entry.name };
+      }
     },
 
     webUrl(entry) {

@@ -267,7 +267,7 @@ function FilesBrowser({ api, client, connection }: FilesBrowserProps): ReactNode
     await api.ui.openDialog?.({
       title: t('share.title', { name: entry.name }),
       slot: 'plugin-dialog',
-      extraProps: { view: 'share', path: entry.path, name: entry.name },
+      extraProps: { view: 'share', path: entry.path, name: entry.name, roPath: entry.roHref },
       width: 520,
     });
   };
@@ -314,6 +314,8 @@ function FilesBrowser({ api, client, connection }: FilesBrowserProps): ReactNode
         disabled: Boolean(busy),
         onClick: () => void share(file),
       }),
+      canDownload(file)
+        ?
       h(ToolbarButton, {
         icon: 'paperclip',
         label: t('files.attachNew'),
@@ -321,7 +323,7 @@ function FilesBrowser({ api, client, connection }: FilesBrowserProps): ReactNode
         busy: busy === 'attach',
         disabled: Boolean(busy),
         onClick: () => void run('attach', () => attachToNewMessage(api, client, file)),
-      }),
+      }): null,
       h(ToolbarButton, {
         icon: 'external-link',
         label: t('files.open'),
