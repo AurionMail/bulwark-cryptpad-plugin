@@ -6,6 +6,7 @@ import { CpError, errorFromException, mailError } from './errors.js';
 import { joinPath, sanitizeFileName } from './drive/paths.js';
 import type { DriveEntry, PluginHostApi } from './types.js';
 import { fileBlobToBytes } from './utils.js';
+import { encryptFileByMasterPlugin } from './broadcast/master-plugin-main.js';
 
 // What the host refuses to hand out from a plugin (see ui.downloadFile).
 const BLOCKED_EXT = new Set([
@@ -16,7 +17,7 @@ const BLOCKED_TYPE =
   /^(text\/html|application\/xhtml|image\/svg|application\/(x-)?javascript|text\/javascript|application\/x-msdownload|application\/xml|text\/xml)/i;
 
 type DownloadableClient = CryptPadClient & {
-  download(entry: DriveEntry, options?: UploadOptions): Promise<File | Blob | Uint8Array | ArrayBuffer>;
+  download(entry: DriveEntry, options?: UploadOptions): Promise<File>;
 };
 
 const CRYPTPAD_BLOCKED_EXT = new Set([
@@ -77,12 +78,15 @@ export async function attachToNewMessage(
   entry: DriveEntry,
   { onProgress, signal }: UploadOptions = {},
 ): Promise<unknown> {
-  const file = await client.download(entry, { onProgress, signal });
+  const file = await encryptFileByMasterPlugin(await client.download(entry, { onProgress, signal }));
   const type = entry.type || 'application/octet-stream';
-  const bytes = await fileBlobToBytes(file);
+  if (!file) throw new Error('encrypt_failed for ' + entry.name);
+  const buffer = await file.arrayBuffer();
+  const bytes = new Uint8Array(buffer.slice(0));
   if(typeof bytes === 'string') return;
   let blob;
   try {
+    // we need to encrypt first before sending to the mail server
     blob = await api.jmap.uploadBlob(bytes, entry.name, type);
   } catch (err) {
     throw mailError(err, signal);

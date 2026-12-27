@@ -3,6 +3,7 @@
 // composer) or as share links.
 
 import { ShareAccessMode } from '../ui/browser.js';
+import { encryptFileByMasterPlugin } from './broadcast/master-plugin-main.js';
 import type { CryptPadClient, UploadOptions } from './client.js';
 import { CpError, mailError } from './errors.js';
 import type { AttachmentPayload, DriveEntry, PluginHostApi } from './types.js';
@@ -35,7 +36,7 @@ export interface ShareEntryResult {
 }
 
 type DownloadableClient = CryptPadClient & {
-  download(entry: DriveEntry, options?: UploadOptions): Promise<File | Blob | Uint8Array | ArrayBuffer>;
+  download(entry: DriveEntry, options?: UploadOptions): Promise<File>;
 };
 
 /**
@@ -63,11 +64,12 @@ export async function attachEntries(
       });
     };
     report(0, entry.size);
-    const file = await client.download(entry, { signal, onProgress: report });
+    const file = await encryptFileByMasterPlugin(await client.download(entry, { signal, onProgress: report }));
+    if (!file) throw new Error('encrypt_failed for ' + entry.name);
     if (signal?.aborted) throw new CpError('cancelled');
     const type = entry.type || 'application/octet-stream';
-
-    const bytes = await fileBlobToBytes(file);
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer.slice(0));
     let blob;
     try {
       if (typeof bytes === 'string') throw new Error('fileBlobToBytes returned string');
