@@ -185,7 +185,7 @@ export interface ShareLinkInput {
 export interface FileLinkItem {
   name: string;
   url: string;
-  icon: unknown;
+  icon?: unknown;
   size?: number;
 }
 

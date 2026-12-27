@@ -17,8 +17,9 @@ interface StoredListing {
   entries: DriveEntry[];
 }
 //1. TODO Replace this by asking a RAM or remove.
-// Le mieux est de suppr cette partie car si on fait le système avec un unique ws dans la frame background, la réponse sera instantannée normalementt.
-//2. Faire le système à choix pour les documents (choix du lien lecteur / éctriture) pour 
+//Le mieux est de suppr cette partie car si on fait le système avec un unique ws dans la frame background, la réponse sera instantannée normalementt.
+//2. Faire le système à choix pour les documents (choix du lien lecteur / éctriture) pour les fichiers générés par cryptpad
+//3. erreur d'envoie quand on met des liens de fichiers cryptpad dans le mail (ex: https://cryptpad.fr/drive/#/2/drive/file/0f7e3d8c-9b6a-4f5e-9f1e-0f7e3d8c9b6a/README.md)
 type AccountScope = { origin: string; userId: string };
 
 async function listedPaths(api: PluginHostApi): Promise<string[]> {
