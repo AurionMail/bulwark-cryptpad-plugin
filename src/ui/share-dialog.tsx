@@ -67,33 +67,60 @@ export function ShareDialog({
         { label: t('share.accessLabel'), hint: t('share.accessHint') },
         h(
           'div',
-          { role: 'radiogroup', 'aria-label': t('share.accessLabel') },
-          h(
-            'label',
-            null,
-            h('input', {
-              type: 'radio',
-              name: 'share-access',
-              value: 'ro',
-              checked: mode === 'ro',
-              onChange: () => setMode('ro'),
-            }),
-            ' ',
-            t('share.readOnly'),
-          ),
-          h(
-            'label',
-            null,
-            h('input', {
-              type: 'radio',
-              name: 'share-access',
-              value: 'full',
-              checked: mode === 'full',
-              onChange: () => setMode('full'),
-            }),
-            ' ',
-            t('share.fullAccess'),
-          ),
+          {
+            role: 'radiogroup',
+            'aria-label': t('share.accessLabel'),
+            style: {
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+            },
+          },
+          (
+            [
+              { value: 'ro', label: t('share.readOnly') },
+              { value: 'full', label: t('share.fullAccess') },
+            ] as const
+          ).map((option) => {
+            const active = mode === option.value;
+            return h(
+              'label',
+              {
+                key: option.value,
+                style: {
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  padding: '10px 12px',
+                  borderRadius: '8px',
+                  border: active
+                    ? '1px solid var(--color-primary, #171717)'
+                    : '1px solid var(--color-border, #e5e5e5)',
+                  backgroundColor: 
+                    'transparent',
+                  fontSize: '14px',
+                  fontWeight: active ? 500 : 400,
+                  cursor: 'pointer',
+                  transition: 'border-color 150ms ease, background-color 150ms ease',
+                },
+              },
+              h('input', {
+                type: 'radio',
+                name: 'share-access',
+                value: option.value,
+                checked: active,
+                onChange: () => setMode(option.value),
+                style: {
+                  width: '16px',
+                  height: '16px',
+                  margin: 0,
+                  accentColor: 'var(--color-primary, #171717)',
+                  cursor: 'pointer',
+                },
+              }),
+              option.label,
+            );
+          }),
         ),
       ),
       error ? h(Alert, { tone: 'danger', icon: 'alert-triangle' }, errorText(t, error)) : null,
