@@ -10,7 +10,7 @@ import { noteLogin, ownApi } from './lib/auth/login.js';
 import { offerLargeUpload } from './lib/offload.js';
 import { applyPickerResult, type PickerResultCounts } from './lib/picker-result.js';
 import { emlName } from './lib/save.js';
-import { closeSession } from './lib/auth/session.js';
+import { closeSession, getSession, initSessionHost } from './lib/auth/session.js';
 import type { ActionContextPayload, OffloadFileInfo, PluginHostApi } from './lib/types.js';
 import { PluginDialog } from './ui/dialog.js';
 import { FilesPage } from './ui/files-page.js';
@@ -60,10 +60,17 @@ export async function activate(api: PluginHostApi): Promise<void> {
   await noteLogin(api);
   bg = api;
   setApi(api);
+  initSessionHost(api);
+  warmUp(api);
   await registerActions(api).catch((err: unknown) => api.log?.warn('setActions failed', err));
   api.i18n.onLocaleChange?.(() => {
     void registerActions(api).catch(() => {});
   });
+}
+
+/** Connects ahead of the first dialog, without holding up the caller. */
+function warmUp(api: PluginHostApi): void {
+  void getSession(api).catch((err: unknown) => api.log?.warn('CryptPad connection failed', err));
 }
 
 /**
@@ -158,6 +165,7 @@ export const hooks = {
     if (!bg) return;
     closeSession();
     await noteLogin(bg, { switched: true });
+    warmUp(bg);
   },
   onBeforeBlobUpload: (fileId: string, info: OffloadFileInfo) =>
     bg ? offerLargeUpload(bg, fileId, info) : undefined,

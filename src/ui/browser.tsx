@@ -25,7 +25,6 @@ import type { CryptPadClient } from '../lib/client.js';
 import { errorText } from '../lib/errors.js';
 import { formatDate, formatSize } from '../lib/format.js';
 import { breadcrumb, parentPath } from '../lib/drive/paths.js';
-import { readListing, writeListing } from '../lib/places.js';
 import type { DriveEntry, PluginHostApi, TranslateFn } from '../lib/types.js';
 
 const SEARCH_DELAY_MS = 350;
@@ -103,14 +102,7 @@ export function useBrowser({
     shownKey.current = key;
     setState((s) => ({ loading: true, error: null, entries: same ? s.entries : [] }));
 
-    // A folder seen before draws at once while CryptPad is asked again.
-    if (view === 'files' && !same) {
-      void readListing(api, { origin: client.origin, userId: '' }, path).then((entries) => {
-        if (seq.current === mine && entries) {
-          setState((s) => (s.loading && !s.entries.length ? { ...s, entries } : s));
-        }
-      });
-    }
+ 
 
     const load =
       view === 'recent'
@@ -123,9 +115,6 @@ export function useBrowser({
       (entries) => {
         if (seq.current !== mine) return;
         setState({ loading: false, entries, error: null });
-        if (view === 'files') {
-          void writeListing(api, { origin: client.origin, userId: '' }, path, entries);
-        }
       },
       (error: unknown) => {
         if (seq.current !== mine) return;

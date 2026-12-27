@@ -14,7 +14,6 @@ import {
 } from '@plugin-host/ui';
 import { attachEntries, shareEntries } from '../lib/attach.js';
 import { CpError, errorText } from '../lib/errors.js';
-import { PICKER_FOLDER_KEY } from '../lib/places.js';
 import type { DriveEntry } from '../lib/types.js';
 import { BrowserList, browserBar, useBrowser } from './browser.js';
 import type { PickerDialogProps } from './types.js';
@@ -40,18 +39,11 @@ export function PickerDialog({
   const browser = useBrowser({ api, client, path, onError: report });
 
   useEffect(() => {
-    api.storage
-      .get<unknown>(PICKER_FOLDER_KEY)
-      .then((p) => {
-        if (typeof p === 'string' && p) setPath(p);
-      })
-      .catch(() => {});
     return () => abortRef.current?.abort();
   }, [api]);
 
   const navigate = (p: string): void => {
     setPath(p);
-    void api.storage.set(PICKER_FOLDER_KEY, p).catch(() => {});
   };
 
   const toggle = (entry: DriveEntry): void =>

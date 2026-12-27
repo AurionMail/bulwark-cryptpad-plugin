@@ -1,5 +1,4 @@
 import { CpError } from './errors.js';
-import { forgetPlaces } from './places.js';
 import { closeSession, getSession, SIGNED_OUT_KEY } from './auth/session.js';
 import type { CryptPadConnection, PluginHostApi, RememberedConnection } from './types.js';
 
@@ -63,6 +62,5 @@ export async function allowConnection(api: PluginHostApi): Promise<void> {
 export async function disconnect(api: PluginHostApi): Promise<void> {
   await api.storage.set(SIGNED_OUT_KEY, true);
   closeSession();
-  await forgetPlaces(api);
   await remember(api, null);
 }
