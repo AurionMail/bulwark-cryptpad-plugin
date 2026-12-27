@@ -43,6 +43,7 @@ import { BrowserList, browserBar, useBrowser } from './browser.js';
 import { ConnectionEmpty, useConnection } from './connection-ui.js';
 import { PerLogin } from './per-login.js';
 import type { ConnectionState } from './types.js';
+import { openCryptpadSession } from '../lib/broadcast/master-plugin-aurion.js';
 
 type UploadJobState = 'running' | 'paused' | 'done' | 'error';
 
@@ -392,10 +393,12 @@ function FilesBrowser({ api, client, connection }: FilesBrowserProps): ReactNode
             onClick: browser.reload,
           }),
       h(ToolbarButton, {
-        icon: 'user-circle',
-        label: accountName(connection.conn),
+        icon: 'external-link',
+        label: t('files.openCryptPad'),
         compact: narrow,
-        onClick: () => void showAccount(),
+        busy: busy === 'openCryptPad',
+        disabled: busy === 'openCryptPad',
+        onClick: () => void run('openCryptPad', () => openCryptpadSession()),
       }),
     );
   }

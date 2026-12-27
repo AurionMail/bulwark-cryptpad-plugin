@@ -142,6 +142,8 @@
       "browser.empty": "This folder is empty.",
       "browser.retry": "Try again",
       "share.title": "Share {name}",
+      "share.readOnly": "Read-only link",
+      "share.fullAccess": "Read/write link",
       "picker.title": "Attach from CryptPad",
       "picker.downloading": "Getting {name} ({index} of {count})…",
       "picker.progress": "Progress",
@@ -212,7 +214,8 @@
       "config.websocket_path": "WebSocket path",
       "share.ro": "Read-only",
       "share.full": "Read/write",
-      "picker.readOnlyCannotAttach" : "Cryptpad files types cannot be attached to message for now. You can only share a link to them."
+      "picker.readOnlyCannotAttach" : "Cryptpad files types cannot be attached to message for now. You can only share a link to them.",
+      "files.openCryptPad": "Open CryptPad"
     }
   }
 }
