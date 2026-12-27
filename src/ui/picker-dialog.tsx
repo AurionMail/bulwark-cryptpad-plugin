@@ -15,7 +15,7 @@ import {
 import { attachEntries, shareEntries } from '../lib/attach.js';
 import { CpError, errorText } from '../lib/errors.js';
 import type { DriveEntry } from '../lib/types.js';
-import { BrowserList, browserBar, useBrowser } from './browser.js';
+import { BrowserList, browserBar, type ShareAccessMode, useBrowser } from './browser.js';
 import type { PickerDialogProps } from './types.js';
 
 type PickerBusyState =
@@ -33,6 +33,7 @@ export function PickerDialog({
   const t = api.i18n.t;
   const [path, setPath] = useState('/');
   const [selected, setSelected] = useState(() => new Map() as Map<string, DriveEntry>);
+  const [shareModes, setShareModes] = useState(() => new Map() as Map<string, ShareAccessMode>);
   const [busy, setBusy] = useState<PickerBusyState>(null);
   const [error, setError] = useState<unknown>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -46,15 +47,43 @@ export function PickerDialog({
     setPath(p);
   };
 
-  const toggle = (entry: DriveEntry): void =>
+  const toggle = (entry: DriveEntry): void => {
     setSelected((prev) => {
       const next = new Map(prev);
-      if (next.has(entry.path)) next.delete(entry.path);
-      else next.set(entry.path, entry);
+      if (next.has(entry.path)) {
+        next.delete(entry.path);
+        setShareModes((modes) => {
+          const nextModes = new Map(modes);
+          nextModes.delete(entry.path);
+          return nextModes;
+        });
+      } else {
+        next.set(entry.path, entry);
+        if (entry.roHref !== undefined) {
+          setShareModes((modes) => {
+            const nextModes = new Map(modes);
+            if (!nextModes.has(entry.path)) nextModes.set(entry.path, 'ro');
+            return nextModes;
+          });
+        }
+      }
       return next;
     });
+  };
+
+  const setShareMode = (entry: DriveEntry, mode: ShareAccessMode): void => {
+    setShareModes((prev) => {
+      const next = new Map(prev);
+      next.set(entry.path, mode);
+      return next;
+    });
+  };
 
   const entries = useMemo(() => [...selected.values()], [selected]);
+  const hasReadOnlySelection = useMemo(
+    () => entries.some((entry) => entry.roHref !== undefined),
+    [entries],
+  );
 
   const fail = (err: unknown): void => {
     setBusy(null);
@@ -78,6 +107,7 @@ export function PickerDialog({
     });
     try {
       if (!composerId) throw new CpError('attach_refused');
+      if (hasReadOnlySelection) throw new CpError('attach_refused');
       const attachFn = api.composer?.attach;
       if (!attachFn) throw new CpError('attach_refused');
 
@@ -85,10 +115,9 @@ export function PickerDialog({
         signal: controller.signal,
         onProgress: (p) => setBusy({ kind: 'attach', ...p }),
         onAttach: async (blob) => {
-          const ok = await (attachFn as unknown as (id: string, payload: typeof blob) => Promise<boolean>)(
-            composerId,
-            blob,
-          );
+          const ok = await (
+            attachFn as unknown as (id: string, payload: typeof blob) => Promise<boolean>
+          )(composerId, blob);
           if (ok !== false) attached++;
           return ok;
         },
@@ -110,9 +139,16 @@ export function PickerDialog({
     const controller = new AbortController();
     abortRef.current = controller;
     try {
+      const modesByPath = Object.fromEntries(
+        entries
+          .filter((e) => e.roHref !== undefined)
+          .map((e) => [e.path, shareModes.get(e.path) ?? 'ro']),
+      );
       onResult({
         action: 'links',
-        links: await shareEntries(client, entries, { signal: controller.signal }),
+        links: await shareEntries(client, entries, modesByPath, {
+          signal: controller.signal,
+        }),
       });
     } catch (err) {
       fail(err);
@@ -124,7 +160,7 @@ export function PickerDialog({
     id: 'attach',
     label: t('picker.attach'),
     variant: 'primary' as ButtonVariant,
-    disabled: none || Boolean(busy),
+    disabled: none || Boolean(busy) || hasReadOnlySelection,
     busy: busy?.kind === 'attach',
   };
   const linksButton = {
@@ -163,11 +199,23 @@ export function PickerDialog({
       { gap: 2, wrap: false },
       ...browserBar({ api, browser, path, onNavigate: navigate, compact: true }),
     ),
-    h(BrowserList, { api, browser, mode: 'files', selected, onNavigate: navigate, onToggle: toggle }),
+    h(BrowserList, {
+      api,
+      browser,
+      mode: 'files',
+      selected,
+      shareModes,
+      onShareModeChange: setShareMode,
+      onNavigate: navigate,
+      onToggle: toggle,
+    }),
     entries.length
       ? h(Text, { tone: 'muted', size: 'xs' }, t('picker.selected', { count: entries.length }))
       : null,
     entries.length ? h(Text, { tone: 'muted', size: 'xs' }, t('share.warning')) : null,
+    hasReadOnlySelection
+      ? h(Text, { tone: 'danger', size: 'xs' }, t('picker.readOnlyCannotAttach'))
+      : null,
     busy?.kind === 'attach'
       ? h(
           Stack,

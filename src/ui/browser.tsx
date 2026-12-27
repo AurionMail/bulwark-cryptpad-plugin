@@ -31,6 +31,7 @@ const SEARCH_DELAY_MS = 350;
 
 export type BrowserView = 'files' | 'recent' | 'search';
 export type BrowserMode = 'files' | 'folder' | 'manage';
+export type ShareAccessMode = 'ro' | 'full';
 
 export interface UseBrowserOptions {
   api: PluginHostApi;
@@ -101,8 +102,6 @@ export function useBrowser({
     const same = shownKey.current === key;
     shownKey.current = key;
     setState((s) => ({ loading: true, error: null, entries: same ? s.entries : [] }));
-
- 
 
     const load =
       view === 'recent'
@@ -221,6 +220,8 @@ export interface BrowserListProps {
   browser: BrowserController;
   mode: BrowserMode;
   selected?: Map<string, DriveEntry>;
+  shareModes?: ReadonlyMap<string, ShareAccessMode>;
+  onShareModeChange?: (entry: DriveEntry, mode: ShareAccessMode) => void;
   onNavigate: (path: string) => void;
   onToggle?: (entry: DriveEntry) => void;
   columns?: boolean;
@@ -239,6 +240,8 @@ export function BrowserList({
   browser,
   mode,
   selected,
+  shareModes,
+  onShareModeChange,
   onNavigate,
   onToggle,
   columns = false,
@@ -283,10 +286,33 @@ export function BrowserList({
       const parent = parentPath(entry.path);
       const where = flat ? (parent === '/' ? t('browser.home') : parent) : undefined;
       const tickable = mode === 'files' && !entry.isFolder;
+      const hasRoLink = !entry.isFolder && entry.roHref !== undefined;
+      const shareMode: ShareAccessMode = shareModes?.get(entry.path) ?? 'ro';
+
+      const shareSelect =
+        mode === 'files' && hasRoLink && onShareModeChange
+          ? h(
+              'select',
+              {
+                key: 'share-mode',
+                'aria-label': t('share.accessMode', { name: entry.name }),
+                value: shareMode,
+                onClick: (e: { stopPropagation: () => void }) => e.stopPropagation(),
+                onChange: (e: { target: { value: string } }) =>
+                  onShareModeChange(entry, e.target.value === 'full' ? 'full' : 'ro'),
+              },
+              h('option', { value: 'ro' }, t('share.ro')),
+              h('option', { value: 'full' }, t('share.full')),
+            )
+          : null;
+
       return h(ListRow, {
         key: entry.path,
         title: entry.name,
-        subtitle: where,
+        subtitle:
+          where || shareSelect
+            ? h('span', { style: { display: 'inline-flex', gap: '0.5rem', alignItems: 'center' } }, where, shareSelect)
+            : undefined,
         fileName: entry.name,
         folder: entry.isFolder,
         meta,

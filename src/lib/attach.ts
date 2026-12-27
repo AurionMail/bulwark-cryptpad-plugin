@@ -2,6 +2,7 @@
 // attachments (downloaded, uploaded to the mail server, handed to the
 // composer) or as share links.
 
+import { ShareAccessMode } from '../ui/browser.js';
 import type { CryptPadClient, UploadOptions } from './client.js';
 import { CpError, mailError } from './errors.js';
 import type { AttachmentPayload, DriveEntry, PluginHostApi } from './types.js';
@@ -90,12 +91,15 @@ export async function attachEntries(
 export async function shareEntries(
   client: Pick<CryptPadClient, 'share'>,
   entries: DriveEntry[],
+   modesByPath:  {[k: string]: ShareAccessMode},
   { signal }: { signal?: AbortSignal } = {},
 ): Promise<ShareEntryResult[]> {
   const links: ShareEntryResult[] = [];
   for (const entry of entries) {
+    // search for the mode for this entry, default to 'ro' if not found
+    const ro = modesByPath[entry.path] === 'ro';
     if (signal?.aborted) throw new CpError('cancelled');
-    const { url } = await client.share(entry.path);
+    const { url } = await client.share(entry.path, ro);
     links.push({
       id: randomId(),
       name: entry.name,
