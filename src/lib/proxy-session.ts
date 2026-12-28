@@ -12,6 +12,7 @@ import type {
 
 // TODO : remplacer par la logique de résolution dynamique de l'URL du proxy.
 export const PROXY_URL = 'https://pad.aurionmail.org/cryptpad_sdk_proxy.html';
+
 export const PROXY_ORIGIN = new URL(PROXY_URL).origin;
 
 const READY_TIMEOUT_MS = 15_000;
