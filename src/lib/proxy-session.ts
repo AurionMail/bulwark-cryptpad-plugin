@@ -1,5 +1,6 @@
 // Client postMessage vers l'iframe proxy CryptPad (remplace l'usage direct du SDK).
 
+import host from '@plugin-host';
 import { CpError } from './errors.js';
 import type {
   CryptPadConfig,
@@ -10,10 +11,9 @@ import type {
   UploadFileResult,
 } from './types.js';
 
-// TODO : remplacer par la logique de résolution dynamique de l'URL du proxy.
-export const PROXY_URL = 'https://pad.aurionmail.org/cryptpad_sdk_proxy.html';
-
-export const PROXY_ORIGIN = new URL(PROXY_URL).origin;
+export async function getProxyURL(conf: CryptPadConfig) {
+  return conf.serverUrl + '/cryptpad_sdk_proxy.html';
+}
 
 const READY_TIMEOUT_MS = 15_000;
 const MSG_SOURCE = 'cryptpad-sdk-proxy';
@@ -53,7 +53,7 @@ export interface OpenProxySessionOptions {
   config: CryptPadConfig;
   credentials: CryptPadCredentials;
   signal?: AbortSignal;
-  proxyUrl?: string;
+  proxyUrl: string;
 }
 
 function createIframe(proxyUrl: string): HTMLIFrameElement {
@@ -188,7 +188,7 @@ export async function openProxySession({
   config,
   credentials,
   signal,
-  proxyUrl = PROXY_URL,
+  proxyUrl,
 }: OpenProxySessionOptions): Promise<ProxySession> {
   const proxyOrigin = new URL(proxyUrl).origin;
   const iframe = createIframe(proxyUrl);

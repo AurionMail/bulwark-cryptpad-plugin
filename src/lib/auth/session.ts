@@ -2,7 +2,7 @@ import { getCryptPadCredentials } from './auth.js';
 import { cryptpadConfig } from './config.js';
 import { CpError, errorFromException, switchedError } from '../errors.js';
 import { LOGIN_KEY } from './login.js';
-import { openProxySession } from '../proxy-session.js';
+import { getProxyURL, openProxySession } from '../proxy-session.js';
 import type {
   CryptPadConfig,
   CryptPadCredentials,
@@ -71,9 +71,10 @@ async function open(api: PluginHostApi): Promise<SessionContext> {
   const credentials = await credentialsFor();
   if (!credentials) throw new CpError('not_connected');
   const config = await cryptpadConfig(api);
+  const proxyUrl = await getProxyURL(config);
 
   const controller = new AbortController();
-  const connecting = openProxySession({ config, credentials, signal: controller.signal });
+  const connecting = openProxySession({ config, credentials, signal: controller.signal, proxyUrl });
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   let late = false;
