@@ -14,6 +14,7 @@ import { errorText, needsSignIn } from '../lib/errors.js';
 import { hostOf } from '../lib/format.js';
 import type { CryptPadConnection, PluginHostApi, TranslateFn } from '../lib/types.js';
 import type { ConnectionState, ConnectionStatus } from './types.js';
+import { openCryptpadSession } from '../lib/broadcast/master-plugin-aurion.js';
 
 interface InternalConnectionState {
   status: ConnectionStatus;
@@ -152,11 +153,13 @@ export function ConnectionEmpty({
   const label = connectLabel(t, connection);
   const buttons =
     actions && label
-      ? h(Button, { icon: 'cloud', onClick: () => void connection.connect() }, label)
+      ? h(Button, { icon: 'external-link', onClick: () => void openCryptpadSession(true) }, t('connect.openCryptpad'))
       : null;
   return h(ErrorState, {
     icon: m.icon,
     title: m.title,
+    onRetry: () => void connection.connect(),
+    retryLabel: label ?? undefined,
     description: m.text,
     actions: buttons,
     compact,
