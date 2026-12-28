@@ -18,7 +18,6 @@ import type {
 // n'est jamais fermée). Les autres frames (page, dialogues) passent par elle :
 // elles l'appellent directement, les frames du plugin ayant la même origine.
 
-export const SIGNED_OUT_KEY = 'signedOut';
 const CONNECT_TIMEOUT_MS = 45_000;
 
 interface CurrentSessionEntry {
@@ -64,14 +63,12 @@ export function closeSession(): void {
   if (!isHost) findHost()?.close();
 }
 
-export async function credentialsFor(api: PluginHostApi): Promise<CryptPadCredentials | null> {
-  if (await api.storage.get<boolean>(SIGNED_OUT_KEY)) return null;
-  const { serverUrl } = await cryptpadConfig(api);
-  return getCryptPadCredentials({ api, serverUrl });
+export async function credentialsFor(): Promise<CryptPadCredentials | null> {
+  return getCryptPadCredentials();
 }
 
 async function open(api: PluginHostApi): Promise<SessionContext> {
-  const credentials = await credentialsFor(api);
+  const credentials = await credentialsFor();
   if (!credentials) throw new CpError('not_connected');
   const config = await cryptpadConfig(api);
 

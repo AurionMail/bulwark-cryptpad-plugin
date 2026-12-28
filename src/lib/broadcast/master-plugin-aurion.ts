@@ -9,8 +9,8 @@ interface AurionSessionHost {
   getMasterPass(): string | undefined;
   clearMasterPass(): void;
   clearAllMessageCache(accountId?: string): Promise<void>;
-  getCryptpadSession(): Promise<{ssoSeed: string, password: string, token: string} | undefined>;
-  launchCryptpadSession(): Promise<void>;
+  getCryptpadSession(): Promise<{ssoSeed: string, password: string, token: string, username: string} | undefined>;
+  launchCryptpadSession(initAccount?: boolean): Promise<void>;
 }
 
 
@@ -37,7 +37,7 @@ function findAurionSessionHost(): AurionSessionHost | null {
 
 
 
-export async function openCryptpadSession(): Promise<void> {
+export async function openCryptpadSession(initAccount: boolean = false): Promise<void> {
   const host = findAurionSessionHost();
   if (!host) {
     console.error('[pgp-aurion-plugin] Failed to find PGP session host in parent frames');
@@ -45,9 +45,24 @@ export async function openCryptpadSession(): Promise<void> {
 }
 
   try {
-    return await host.launchCryptpadSession();
+    return await host.launchCryptpadSession(initAccount);
   } catch (err) {
     console.error('[pgp-aurion-plugin] Failed to launch Cryptpad session by master plugin:', err);
+    return undefined;
+  }
+}
+
+export async function getCryptpadSession(): Promise<{ssoSeed: string, password: string, token: string, username: string} | undefined> {
+  const host = findAurionSessionHost();
+  if (!host) {
+    console.error('[pgp-aurion-plugin] Failed to find PGP session host in parent frames');
+    return undefined;
+  }
+
+  try {
+    return await host.getCryptpadSession();
+  } catch (err) {
+    console.error('[pgp-aurion-plugin] Failed to get Cryptpad session by master plugin:', err);
     return undefined;
   }
 }

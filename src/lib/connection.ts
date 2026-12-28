@@ -1,5 +1,5 @@
 import { CpError } from './errors.js';
-import { closeSession, getSession, SIGNED_OUT_KEY } from './auth/session.js';
+import { closeSession, getSession } from './auth/session.js';
 import type { CryptPadConnection, PluginHostApi, RememberedConnection } from './types.js';
 
 // La connexion CryptPad du compte mail actif.
@@ -55,12 +55,10 @@ export async function getConnection(api: PluginHostApi): Promise<CryptPadConnect
 
 /** « Se connecter » : lève la déconnexion volontaire. */
 export async function allowConnection(api: PluginHostApi): Promise<void> {
-  await api.storage.remove(SIGNED_OUT_KEY);
   closeSession();
 }
 
 export async function disconnect(api: PluginHostApi): Promise<void> {
-  await api.storage.set(SIGNED_OUT_KEY, true);
   closeSession();
   await remember(api, null);
 }
