@@ -60,7 +60,6 @@ const STYLES = {
   sectionHeading: {
     display: 'flex',
     alignItems: 'center',
-    margin: '0 8px',
     padding: '10px 8px 4px',
     borderRadius: '6px',
     transition: 'background-color 150ms ease',
@@ -131,7 +130,7 @@ const STYLES = {
   } satisfies CSSProperties,
 
   expandSpacer: {
-    width: '20px',
+    width: '10px',
     flexShrink: 0,
   } satisfies CSSProperties,
 
@@ -250,7 +249,7 @@ export function FolderTree({
   const getRowStyle = (depth: number, isActive: boolean, isHovered: boolean, isDropOver: boolean, disabled = false): CSSProperties => ({
     ...STYLES.row,
     backgroundColor: isDropOver
-      ? 'var(--color-primary, rgba(59, 130, 246, 0.14))'
+      ? 'color-mix(in srgb, var(--color-primary, #3b82f6) 24%, transparent)'
       : isActive
         ? 'color-mix(in srgb, var(--color-primary, #3b82f6) 12%, transparent)'
         : isHovered && !disabled
@@ -262,7 +261,7 @@ export function FolderTree({
     fontWeight: isActive ? 600 : 400,
     opacity: disabled ? 0.6 : 1,
     cursor: disabled ? 'default' : 'pointer',
-    outline: isDropOver ? '1px dashed var(--color-primary, #3b82f6)' : 'none',
+   // outline: isDropOver ? '1px dashed var(--color-primary, #3b82f6)' : 'none',
     paddingLeft: `${depth * 12 + 4}px`,
   });
 
@@ -456,7 +455,7 @@ export function FolderTree({
             style: STYLES.sectionButton,
             onClick: () => setMainOpen((v) => !v),
           },
-          mainOpen ? h(ChevronDownIcon, ) : h(ChevronRightIcon, ),
+          mainOpen ? h(ChevronDownIcon, {className: 'h-5'} ) : h(ChevronRightIcon, {className: 'h-5'} ),
           h('span', { style: STYLES.sectionTitle }, t('browser.folders')),
         ),
       ),
@@ -496,7 +495,7 @@ export function FolderTree({
             style: STYLES.sectionButton,
             onClick: () => setOwnOpen((v) => !v),
           },
-          ownOpen ? h(ChevronDownIcon, ) : h(ChevronRightIcon, ),
+          ownOpen ? h(ChevronDownIcon, {className: 'h-5'} ) : h(ChevronRightIcon, {className: 'h-5'} ),
           h('span', { style: STYLES.sectionTitle }, t('browser.yourFolders') || 'Your folders'),
         ),
       ),
