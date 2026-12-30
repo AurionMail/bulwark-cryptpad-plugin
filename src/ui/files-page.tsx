@@ -554,6 +554,9 @@ function FilesBrowser({ api, client, connection }: FilesBrowserProps): ReactNode
         setDragging(false);
         if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
       },
+      style: {
+            minHeight: "100%",
+          },
     },
     h(
       Page,
@@ -601,7 +604,7 @@ function FilesBrowser({ api, client, connection }: FilesBrowserProps): ReactNode
           : null,
         h(
           'div',
-          { style: { flex: 1, minWidth: 0, overflowY: 'auto' } },
+          { style: { flex: 1, minWidth: 0, overflowY: 'auto', minHeight: "100dvh" } },
           h(BrowserList, {
             api,
             browser,
