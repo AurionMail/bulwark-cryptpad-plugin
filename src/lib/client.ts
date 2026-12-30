@@ -40,6 +40,7 @@ export function canMoveEntry(entry: DriveEntry, targetFolder: string): boolean {
 export interface CryptPadClient {
   origin: string;
   list(path: string, locale?: string): Promise<DriveEntry[]>;
+  listFolders(locale?: string): Promise<DriveEntry[]>;
   stat(path: string): Promise<DriveEntry | null>;
   search(query: string, options?: { limit?: number }): Promise<DriveEntry[]>;
   recent(options?: { limit?: number }): Promise<DriveEntry[]>;
@@ -70,7 +71,6 @@ export function createClient(api: PluginHostApi, conn: Pick<CryptPadConnection, 
       refresh && ctx.session.refreshDriveTree
         ? await ctx.session.refreshDriveTree()
         : ctx.session.getDriveTree();
-    console.log('tree', tree);
     return { ctx, entries: indexDrive(tree) };
   }
 
@@ -98,6 +98,14 @@ export function createClient(api: PluginHostApi, conn: Pick<CryptPadConnection, 
       if (!entries.get(self)?.isFolder) throw new CpError('not_found');
       return sortEntries(
         [...entries.values()].filter((e) => e.path !== self && parentPath(e.path) === self),
+        locale,
+      );
+    },
+
+    async listFolders(locale) {
+      const { entries } = await drive({ refresh: true });
+      return sortEntries(
+        [...entries.values()].filter((e) => e.isFolder && e.path !== '/'),
         locale,
       );
     },

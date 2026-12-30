@@ -190,6 +190,29 @@ function FilesBrowser({ api, client, connection }: FilesBrowserProps): ReactNode
     });
   }, [browser.entries]);
 
+
+useEffect(() => {
+  let cancelled = false;
+  (async () => {
+    try {
+      const all = await client.listFolders(); // ou via getSession / drive()
+      if (cancelled || !all) return;
+      setKnownFolders((prev) => {
+        const next = new Map(prev);
+        for (const folder of all) {
+          next.set(normalizeFolderPath(folder.path), folder);
+        }
+        return next;
+      });
+    } catch {
+      /* garde knownFolders existant en cas d'erreur ponctuelle */
+    }
+  })();
+  return () => {
+    cancelled = true;
+  };
+}, [client, reloadKey]);
+
   // The page of the account before is gone by then, so a toast says it, once.
   const told = useRef(false);
   const tellSwitched = (err: unknown): void => {
@@ -604,7 +627,7 @@ function FilesBrowser({ api, client, connection }: FilesBrowserProps): ReactNode
           : null,
         h(
           'div',
-          { style: { flex: 1, minWidth: 0, overflowY: 'auto', minHeight: "100dvh" } },
+          { style: { flex: 1, minWidth: 0, overflowY: 'hidden', } },// minHeight: "100dvh"
           h(BrowserList, {
             api,
             browser,

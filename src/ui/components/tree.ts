@@ -250,7 +250,7 @@ export function FolderTree({
   const getRowStyle = (depth: number, isActive: boolean, isHovered: boolean, isDropOver: boolean, disabled = false): CSSProperties => ({
     ...STYLES.row,
     backgroundColor: isDropOver
-      ? 'var(--accent-soft, rgba(59, 130, 246, 0.14))'
+      ? 'var(--color-primary, rgba(59, 130, 246, 0.14))'
       : isActive
         ? 'color-mix(in srgb, var(--color-primary, #3b82f6) 12%, transparent)'
         : isHovered && !disabled
