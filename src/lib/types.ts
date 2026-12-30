@@ -323,6 +323,7 @@ export interface ActionDescriptor {
   icon?: string;
   order?: number;
   static?: boolean;
+  acceptNoBlobId?: boolean;
 }
 
 export interface PageDescriptor {

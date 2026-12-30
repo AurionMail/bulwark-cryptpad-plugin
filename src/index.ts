@@ -28,6 +28,7 @@ export async function registerActions(api: PluginHostApi): Promise<void> {
       label: t('save.attachmentAction'),
       icon: 'cloud-upload',
       static: true,
+      acceptNoBlobId: true,
     },
   ]);
   await api.ui.setActions?.('reader-actions', [
@@ -111,7 +112,7 @@ export async function onAction(
   let props: Record<string, unknown> | undefined;
 
   if (surface === 'attachment-menu' && actionId === 'save-attachment') {
-    if (!context?.emailId || !context?.blobId) return;
+    if (!context?.emailId) return;
     props = {
       kind: 'attachment',
       emailId: context.emailId,

@@ -1,5 +1,6 @@
 // Saving mail to CryptPad: one attachment, or the whole message as .eml.
 
+import { getAttachmentFromCache } from './broadcast/master-plugin-aurion.js';
 import type { CryptPadClient, UploadOptions } from './client.js';
 import { joinPath, sanitizeFileName, uniqueName } from './drive/paths.js';
 import type { PluginHostApi } from './types.js';
@@ -15,7 +16,7 @@ export interface SaveUploadOptions extends UploadOptions {
 export interface SaveAttachmentInput {
   emailId: string;
   accountId?: string;
-  blobId: string;
+  blobId?: string;
   name?: string;
 }
 
@@ -80,10 +81,30 @@ export async function saveAttachment(
 ): Promise<string> {
   const getAttachment = api.email?.getAttachment;
   if (!getAttachment) throw new Error('email.getAttachment is unavailable');
-  const data = await getAttachment(emailId, blobId, ...accountArgs(accountId));
-  const blob = new Blob([data.data], { type: data.type || 'application/octet-stream' });
-  const namedBlob = Object.assign(blob, { name: data.name });
-  return uploadInto(api, client, namedBlob, folder, name || data.name || 'attachment', {
+  let blob: Blob;
+  if(blobId){
+      const data = await getAttachment(emailId, blobId, ...accountArgs(accountId));
+       const Tempblob = new Blob([data.data], { type: data.type || 'application/octet-stream' });
+       blob = Object.assign(Tempblob, { name: data.name });
+  }else if(name){
+    const resp = await getAttachmentFromCache(emailId, name);
+    if (!resp) throw new Error('attachment not found in cache');
+    const binaryData = atob(resp.dataUrl.split(',')[1]);
+    const array = new Uint8Array(binaryData.length);
+    for (let i = 0; i < binaryData.length; i++) {
+      array[i] = binaryData.charCodeAt(i);
+    }
+    const data = {
+      data: array,
+      type: resp.dataUrl.split(';')[0].split(':')[1],
+      name: resp.name,
+    };
+    const Tempblob = new Blob([data.data], { type: data.type || 'application/octet-stream' });
+    blob = Object.assign(Tempblob, { name: data.name });
+  }else{
+    throw new Error('either blobId or name must be provided');
+  }
+  return uploadInto(api, client, blob, folder, name || 'attachment', {
     onProgress,
     signal,
   });
