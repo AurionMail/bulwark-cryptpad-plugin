@@ -206,6 +206,7 @@ declare module '@plugin-host/ui' {
   export const Toolbar: ComponentType<ToolbarProps>;
   export const ToolbarButton: ComponentType<ToolbarButtonProps>;
   export const ToolbarSpacer: ComponentType<ToolbarSpacerProps>;
+  export const Icon: ComponentType<any>
 
   export function useSlotProps(): SlotProps | undefined;
 }

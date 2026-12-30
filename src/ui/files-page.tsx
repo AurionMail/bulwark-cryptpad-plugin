@@ -1,12 +1,13 @@
 // The CryptPad page (api.ui.setPages, slot "app-page"), laid out like the
 // Files app: a toolbar with the path, search and actions, the files below.
-// Upload, download, share, and attach a file to a new message.
+// Upload, download, share, move, delete, and attach a file to a new message.
 
 import {
   createElement as h,
   type ChangeEvent,
   type DragEvent,
   type ReactNode,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -26,8 +27,12 @@ import {
   ToolbarSpacer,
   useSlotProps,
 } from '@plugin-host/ui';
-import { accountName } from '../lib/account.js';
-import { type CryptPadClient, createClient } from '../lib/client.js';
+import {
+  canMoveEntry,
+  createClient,
+  type CryptPadClient,
+  normalizeFolderPath,
+} from '../lib/client.js';
 import { CpError, errorText, isSwitched } from '../lib/errors.js';
 import {
   attachToNewMessage,
@@ -41,6 +46,7 @@ import { uploadInto } from '../lib/save.js';
 import type { DriveEntry } from '../lib/types.js';
 import { BrowserList, browserBar, useBrowser } from './browser.js';
 import { ConnectionEmpty, useConnection } from './connection-ui.js';
+import { FolderTree } from './components/tree.js';
 import { PerLogin } from './per-login.js';
 import type { ConnectionState } from './types.js';
 import { openCryptpadSession } from '../lib/broadcast/master-plugin-aurion.js';
@@ -155,9 +161,10 @@ function FilesBrowser({ api, client, connection }: FilesBrowserProps): ReactNode
   const t = api.i18n.t;
   const narrow = useNarrow();
   const [path, setPath] = useState('/');
-  const [selected, setSelected] = useState(
-  () => new Map() as Map<string, DriveEntry>,
-);
+  const [selected, setSelected] = useState(() => new Map<string, DriveEntry>());
+  type FolderMap = Map<string, DriveEntry>;
+  const [knownFolders, setKnownFolders] = useState<FolderMap>(() => new Map());
+  const [treeOpen, setTreeOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [jobs, setJobs] = useState<UploadJob[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -165,11 +172,23 @@ function FilesBrowser({ api, client, connection }: FilesBrowserProps): ReactNode
   const [searchOpen, setSearchOpen] = useState(false);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const controllers = useRef(new Map() as Map<string, AbortController>);
+  const controllers = useRef(new Map<string, AbortController>());
   const pendingUploads = useRef<Set<string>>(new Set());
   const uploadQueue = useRef<Promise<unknown>>(Promise.resolve());
 
   const browser = useBrowser({ api, client, path, reloadKey, onError: connection.report });
+
+  useEffect(() => {
+    const folders = browser.entries.filter((e) => e.isFolder);
+    if (!folders.length) return;
+    setKnownFolders((prev) => {
+      const next = new Map(prev);
+      for (const folder of folders) {
+        next.set(normalizeFolderPath(folder.path), folder);
+      }
+      return next;
+    });
+  }, [browser.entries]);
 
   // The page of the account before is gone by then, so a toast says it, once.
   const told = useRef(false);
@@ -189,7 +208,7 @@ function FilesBrowser({ api, client, connection }: FilesBrowserProps): ReactNode
   };
 
   const navigate = (p: string): void => {
-    setPath(p);
+    setPath(normalizeFolderPath(p));
     setSelected(new Map());
   };
 
@@ -273,21 +292,63 @@ function FilesBrowser({ api, client, connection }: FilesBrowserProps): ReactNode
     });
   };
 
-  const showAccount = async (): Promise<void> => {
-    await api.ui.openDialog?.({
-      title: t('settings.title'),
-      slot: 'plugin-dialog',
-      extraProps: { view: 'account' },
-      width: 520,
+  const handleMove = async (entries: DriveEntry[], targetFolder: string): Promise<void> => {
+    const dest = normalizeFolderPath(targetFolder);
+    await run('move', async () => {
+      const res = await client.moveMany(entries, dest);
+      if (res.succeeded.length) {
+        setSelected((prev) => {
+          const next = new Map(prev);
+          for (const item of res.succeeded) next.delete(item.path);
+          return next;
+        });
+        setReloadKey((k) => k + 1);
+        api.toast?.info?.(t('files.movedCount', { count: res.succeeded.length, folder: dest }));
+      }
+      for (const item of res.failed) {
+        fail(item.error);
+      }
     });
-    await connection.refresh();
   };
 
-  const current = [...selected.values()][0] ?? null;
-  const file = current && !current.isFolder ? current : null;
+  const promptMove = async (entries: DriveEntry[]): Promise<void> => {
+    if (!entries.length || typeof window === 'undefined') return;
+    const raw = window.prompt(t('files.movePrompt', { count: entries.length }), path);
+    if (!raw) return;
+    await handleMove(entries, raw.trim());
+  };
+
+  const handleDelete = async (entries: DriveEntry[]): Promise<void> => {
+    if (!entries.length) return;
+    const canConfirm = typeof window !== 'undefined' && typeof window.confirm === 'function';
+    const ok = canConfirm
+      ? window.confirm(t('files.confirmDelete', { count: entries.length }))
+      : true;
+    if (!ok) return;
+
+    await run('delete', async () => {
+      const res = await client.removeMany(entries);
+      if (res.succeeded.length) {
+        setSelected((prev) => {
+          const next = new Map(prev);
+          for (const item of res.succeeded) next.delete(item.path);
+          return next;
+        });
+        setReloadKey((k) => k + 1);
+        api.toast?.info?.(t('files.deletedCount', { count: res.succeeded.length }));
+      }
+      for (const item of res.failed) {
+        fail(item.error);
+      }
+    });
+  };
+
+  const selectedEntries = useMemo(() => [...selected.values()], [selected]);
+  const current = selectedEntries[0] ?? null;
+  const file = selectedEntries.length === 1 && current && !current.isFolder ? current : null;
 
   let toolbar: ReactNode;
-  if (file) {
+  if (selectedEntries.length > 0) {
     toolbar = h(
       Toolbar,
       null,
@@ -297,8 +358,28 @@ function FilesBrowser({ api, client, connection }: FilesBrowserProps): ReactNode
         compact: true,
         onClick: () => setSelected(new Map()),
       }),
-      h(Text, { weight: 'medium', truncate: true }, file.name),
-      canDownload(file)
+      h(
+        Text,
+        { weight: 'medium', truncate: true },
+        file ? file.name : t('files.selectedCount', { count: selectedEntries.length }),
+      ),
+      h(ToolbarButton, {
+        icon: 'folder',
+        label: t('files.move'),
+        compact: narrow,
+        busy: busy === 'move',
+        disabled: Boolean(busy),
+        onClick: () => void promptMove(selectedEntries),
+      }),
+      h(ToolbarButton, {
+        icon: 'trash',
+        label: t('files.delete'),
+        compact: narrow,
+        busy: busy === 'delete',
+        disabled: Boolean(busy),
+        onClick: () => void handleDelete(selectedEntries),
+      }),
+      file && canDownload(file)
         ? h(ToolbarButton, {
             icon: 'download',
             label: t('files.download'),
@@ -308,29 +389,33 @@ function FilesBrowser({ api, client, connection }: FilesBrowserProps): ReactNode
             onClick: () => void run('download', () => downloadToComputer(api, client, file)),
           })
         : null,
-      h(ToolbarButton, {
-        icon: 'share-2',
-        label: t('files.share'),
-        compact: narrow,
-        disabled: Boolean(busy),
-        onClick: () => void share(file),
-      }),
-      canDownload(file)
-        ?
-      h(ToolbarButton, {
-        icon: 'paperclip',
-        label: t('files.attachNew'),
-        compact: narrow,
-        busy: busy === 'attach',
-        disabled: Boolean(busy),
-        onClick: () => void run('attach', () => attachToNewMessage(api, client, file)),
-      }): null,
-      h(ToolbarButton, {
-        icon: 'external-link',
-        label: t('files.open'),
-        compact: true,
-        onClick: () => void api.ui.openExternalUrl(client.webUrl(file)),
-      }),
+      file
+        ? h(ToolbarButton, {
+            icon: 'share-2',
+            label: t('files.share'),
+            compact: narrow,
+            disabled: Boolean(busy),
+            onClick: () => void share(file),
+          })
+        : null,
+      file && canDownload(file)
+        ? h(ToolbarButton, {
+            icon: 'paperclip',
+            label: t('files.attachNew'),
+            compact: narrow,
+            busy: busy === 'attach',
+            disabled: Boolean(busy),
+            onClick: () => void run('attach', () => attachToNewMessage(api, client, file)),
+          })
+        : null,
+      file
+        ? h(ToolbarButton, {
+            icon: 'external-link',
+            label: t('files.open'),
+            compact: true,
+            onClick: () => void api.ui.openExternalUrl(client.webUrl(file)),
+          })
+        : null,
       h(ToolbarSpacer, null),
     );
   } else if (narrow && searchOpen) {
@@ -359,6 +444,16 @@ function FilesBrowser({ api, client, connection }: FilesBrowserProps): ReactNode
     toolbar = h(
       Toolbar,
       null,
+      narrow
+        ? h(ToolbarButton, {
+            key: 'tree',
+            icon: 'folder-tree',
+            label: t('browser.folders'),
+            compact: true,
+            active: treeOpen,
+            onClick: () => setTreeOpen((v) => !v),
+          })
+        : null,
       crumbs,
       narrow
         ? h(ToolbarButton, {
@@ -478,20 +573,56 @@ function FilesBrowser({ api, client, connection }: FilesBrowserProps): ReactNode
       }),
       toolbar,
       dragging ? h(Alert, { tone: 'info', icon: 'upload' }, t('files.uploadHint')) : null,
-      h(BrowserList, {
-        api,
-        browser,
-        mode: 'manage',
-        selected,
-        columns: true,
-        empty,
-        before: uploads.length ? uploads : null,
-        onNavigate: navigate,
-        onToggle: (entry) =>
-          setSelected((prev) =>
-            prev.has(entry.path) ? new Map() : new Map([[entry.path, entry]]),
-          ),
-      }),
+      h(
+        'div',
+        {
+          style: {
+            display: 'flex',
+            flex: 1,
+            minHeight: 0,
+            alignItems: 'stretch',
+          },
+        },
+        !narrow || treeOpen
+          ? h(FolderTree, {
+              api,
+              entries: [...knownFolders.values()],
+              currentPath: path,
+              selectedEntries,
+              busy: Boolean(busy),
+              onSelectFolder: (target: string) => {
+                browser.showView('files');
+                navigate(target);
+                if (narrow) setTreeOpen(false);
+              },
+              onDropEntries: (entries: DriveEntry[], target: string) =>
+                void handleMove(entries, target),
+            })
+          : null,
+        h(
+          'div',
+          { style: { flex: 1, minWidth: 0, overflowY: 'auto' } },
+          h(BrowserList, {
+            api,
+            browser,
+            mode: 'manage',
+            selected,
+            columns: true,
+            empty,
+            before: uploads.length ? uploads : null,
+            onNavigate: navigate,
+            canMoveToFolder: (entries, dest) => entries.some((e) => canMoveEntry(e, dest)),
+            onMoveEntries: (entries, dest) => void handleMove(entries, dest),
+            onToggle: (entry) =>
+              setSelected((prev) => {
+                const next = new Map(prev);
+                if (next.has(entry.path)) next.delete(entry.path);
+                else next.set(entry.path, entry);
+                return next;
+              }),
+          }),
+        ),
+      ),
     ),
   );
 }

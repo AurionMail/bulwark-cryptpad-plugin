@@ -196,6 +196,10 @@ export async function openProxySession({
   const bridge = createBridge(iframe, proxyOrigin);
 
   let closed = false;
+  const assertOpen = (): void => {
+    if (closed) throw new Error('Session is closed.');
+  };
+
   const close = (): void => {
     if (closed) return;
     closed = true;
@@ -238,32 +242,45 @@ export async function openProxySession({
 
     const session: ProxySession = {
       getDriveTree() {
-        if (closed) throw new Error('Session is closed.');
+        assertOpen();
         return cachedTree;
       },
       async refreshDriveTree() {
+        assertOpen();
         cachedTree = await bridge.call<DriveTree>('getDriveTree');
         return cachedTree;
       },
       async createFolder(path, name) {
+        assertOpen();
         const res = await bridge.call<string[]>('createFolder', { path, name });
-        await session.refreshDriveTree?.();
+        if (!closed) await session.refreshDriveTree?.();
         return res;
       },
       async deleteFile(path) {
+        assertOpen();
         await bridge.call<{ ok: true }>('deleteFile', { path });
-        await session.refreshDriveTree?.();
+        if (!closed) await session.refreshDriveTree?.();
+      },
+      async moveItem(fromPath: string[], destinationPath: string[]) {
+        assertOpen();
+        console.log(fromPath)
+        console.log(destinationPath)
+        const res = await bridge.call<unknown>('moveItem', { fromPath, destinationPath });
+        if (!closed) await session.refreshDriveTree?.();
+        return res;
       },
       async uploadFile(file, { name, path, onProgress, onPending } = {}) {
+        assertOpen();
         const res = await bridge.call<UploadFileResult>(
           'uploadFile',
           { file, name, path, handlePending: Boolean(onPending) },
           { onProgress, onPending },
         );
-        await session.refreshDriveTree?.();
+        if (!closed) await session.refreshDriveTree?.();
         return res;
       },
       downloadFile(path) {
+        assertOpen();
         return bridge.call<File>('downloadFile', { path });
       },
       close,

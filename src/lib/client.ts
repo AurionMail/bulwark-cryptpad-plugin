@@ -18,6 +18,25 @@ export interface UploadOptions {
   signal?: AbortSignal;
 }
 
+export interface BatchResult {
+  succeeded: DriveEntry[];
+  failed: Array<{ entry: DriveEntry; error: unknown }>;
+}
+
+export function normalizeFolderPath(path: string): string {
+  return normalizePath(path);
+}
+
+export function canMoveEntry(entry: DriveEntry, targetFolder: string): boolean {
+  const dest = normalizePath(targetFolder);
+  const src = normalizePath(entry.path);
+  if (src === '/' || src === dest) return false;
+  if (entry.isFolder && (dest === src || dest.startsWith(`${src}/`))) {
+    return false;
+  }
+  return true;
+}
+
 export interface CryptPadClient {
   origin: string;
   list(path: string, locale?: string): Promise<DriveEntry[]>;
@@ -29,7 +48,10 @@ export interface CryptPadClient {
   names(path: string): Promise<string[]>;
   download(entry: Pick<DriveEntry, 'path'>): Promise<File>;
   upload(path: string, file: File | Blob, options?: UploadOptions): Promise<UploadFileResult>;
+  move(fromPath: string, destinationPath: string): Promise<void>;
+  moveMany(entries: DriveEntry[], destinationPath: string): Promise<BatchResult>;
   remove(path: string): Promise<void>;
+  removeMany(entries: DriveEntry[]): Promise<BatchResult>;
   share(path: string, ro?: boolean): Promise<{ url: string; name: string }>;
   webUrl(entry: Pick<DriveEntry, 'isFolder' | 'href'>): string;
   joinPath: typeof joinPath;
@@ -48,7 +70,7 @@ export function createClient(api: PluginHostApi, conn: Pick<CryptPadConnection, 
       refresh && ctx.session.refreshDriveTree
         ? await ctx.session.refreshDriveTree()
         : ctx.session.getDriveTree();
-        console.log('tree', tree);
+    console.log('tree', tree);
     return { ctx, entries: indexDrive(tree) };
   }
 
@@ -158,21 +180,70 @@ export function createClient(api: PluginHostApi, conn: Pick<CryptPadConnection, 
       return done;
     },
 
+    async move(fromPath, destinationPath) {
+      const dest = normalizePath(destinationPath);
+      const { ctx, entries } = await drive();
+      const entry = entries.get(normalizePath(fromPath));
+      if (!entry) throw new CpError('not_found');
+      if (!canMoveEntry(entry, dest)) {
+        throw new CpError('unknown', { detail: `Invalid destination: ${dest}` });
+      }
+      const targetFolder = entries.get(dest);
+      if (!targetFolder?.isFolder) throw new CpError('not_found');
+      if (typeof ctx.session.moveItem !== 'function') {
+        throw new CpError('unsupported', { detail: 'moveItem is not supported by session.' });
+      }
+      console.log(entry.keys, targetFolder.keys);
+      return guard(async () => ctx.session.moveItem(entry.keys, targetFolder.keys));
+    },
+
+    async moveMany(entries, destinationPath) {
+      const dest = normalizePath(destinationPath);
+      const succeeded: DriveEntry[] = [];
+      const failed: Array<{ entry: DriveEntry; error: unknown }> = [];
+
+      for (const entry of entries) {
+        try {
+          await client.move(entry.path, dest);
+          succeeded.push(entry);
+        } catch (error) {
+          failed.push({ entry, error });
+        }
+      }
+
+      return { succeeded, failed };
+    },
+
     /** Retire le fichier du drive (les liens déjà donnés ne sont pas révoqués). */
     async remove(path) {
       const { ctx, entry } = await need(path);
       await guard(() => ctx.session.deleteFile(entry.keys));
     },
 
+    async removeMany(entries) {
+      const succeeded: DriveEntry[] = [];
+      const failed: Array<{ entry: DriveEntry; error: unknown }> = [];
+
+      for (const entry of entries) {
+        try {
+          await client.remove(entry.path);
+          succeeded.push(entry);
+        } catch (error) {
+          failed.push({ entry, error });
+        }
+      }
+
+      return { succeeded, failed };
+    },
+
     /** Le lien CryptPad du fichier : la clé est dedans, quiconque l'a peut lire. */
     async share(path, ro = false) {
       const { ctx, entry } = await need(path);
-      if (ro && entry.roHref){
+      if (ro && entry.roHref) {
         return { url: ctx.config.publicUrl + entry.roHref, name: entry.name };
-      }else{
+      }
       if (entry.isFolder || entry.password) throw new CpError('share_forbidden');
       return { url: ctx.config.publicUrl + entry.href, name: entry.name };
-      }
     },
 
     webUrl(entry) {

@@ -108,6 +108,7 @@ export interface ProxySession {
   uploadFile(file: File | Blob, options: UploadFileOptions): Promise<UploadFileResult>;
   downloadFile(path: string[]): Promise<File>;
   close(): void;
+  moveItem(fromPath: string[], destinationPath: string[]) :void
 }
 
 export interface SessionContext {
@@ -292,6 +293,7 @@ export interface PluginHostApi {
   toast?: {
     success(message: string): void;
     error(message: string): void;
+    info(message:string): void
   };
   ui: {
     downloadFile(payload: {

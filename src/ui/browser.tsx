@@ -4,6 +4,7 @@
 
 import {
   createElement as h,
+  type DragEvent,
   type ReactNode,
   useCallback,
   useEffect,
@@ -28,6 +29,7 @@ import { breadcrumb, parentPath } from '../lib/drive/paths.js';
 import type { DriveEntry, PluginHostApi, TranslateFn } from '../lib/types.js';
 
 const SEARCH_DELAY_MS = 350;
+const DRAG_PATHS_MIME = 'application/x-cryptpad-paths';
 
 export type BrowserView = 'files' | 'recent' | 'search';
 export type BrowserMode = 'files' | 'folder' | 'manage';
@@ -227,13 +229,26 @@ export interface BrowserListProps {
   columns?: boolean;
   before?: ReactNode;
   empty?: ReactNode;
+  onMoveEntries?: (entries: DriveEntry[], targetFolder: string) => void;
+  canMoveToFolder?: (entries: DriveEntry[], targetFolder: string) => boolean;
+}
+
+function parseDraggedPaths(e: DragEvent): string[] {
+  const raw = e.dataTransfer?.getData(DRAG_PATHS_MIME);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
 }
 
 /**
  * The entries as Files app rows. mode: "files" (tick several files),
- * "folder" (only folders can be opened), "manage" (Files page: one file
- * selected at a time). `selected` is a Map path -> entry. `columns` adds the
- * Files app's column header and the modified date.
+ * "folder" (only folders can be opened), "manage" (Files page: multi-select,
+ * drag & drop move, delete). `selected` is a Map path -> entry. `columns` adds
+ * the Files app's column header and the modified date.
  */
 export function BrowserList({
   api,
@@ -247,12 +262,22 @@ export function BrowserList({
   columns = false,
   before = null,
   empty = null,
+  onMoveEntries,
+  canMoveToFolder,
 }: BrowserListProps): ReactNode {
   const t = api.i18n.t;
   const locale = api.i18n.getLocale?.();
   const flat = browser.view !== 'files';
   const shown =
     mode === 'folder' && flat ? browser.entries.filter((e) => e.isFolder) : browser.entries;
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+
+  const byPath = new Map<string, DriveEntry>(shown.map((e) => [e.path, e]));
+  if (selected) {
+    for (const [k, v] of selected) {
+      if (!byPath.has(k)) byPath.set(k, v);
+    }
+  }
 
   let body: ReactNode;
   if (browser.loading && shown.length === 0) {
@@ -285,9 +310,17 @@ export function BrowserList({
           : undefined;
       const parent = parentPath(entry.path);
       const where = flat ? (parent === '/' ? t('browser.home') : parent) : undefined;
-      const tickable = mode === 'files' && !entry.isFolder;
+      const tickable = (mode === 'files' || mode === 'manage') && !entry.isFolder;
       const hasRoLink = !entry.isFolder && entry.roHref !== undefined;
       const shareMode: ShareAccessMode = shareModes?.get(entry.path) ?? 'ro';
+      const isDropOver = mode === 'manage' && entry.isFolder && dropTarget === entry.path;
+
+      const dragEntries =
+        mode === 'manage'
+          ? isSelected && selected && selected.size > 0
+            ? [...selected.values()]
+            : [entry]
+          : [];
 
       const shareSelect =
         mode === 'files' && hasRoLink && onShareModeChange
@@ -306,29 +339,81 @@ export function BrowserList({
             )
           : null;
 
-      return h(ListRow, {
-        key: entry.path,
-        title: entry.name,
-        subtitle:
-          where || shareSelect
-            ? h('span', { style: { display: 'inline-flex', gap: '0.5rem', alignItems: 'center' } }, where, shareSelect)
+      return h(
+        'div',
+        {
+          key: entry.path,
+          draggable: mode === 'manage',
+          style: isDropOver
+            ? {
+                outline: '1px dashed var(--accent, #3b82f6)',
+                background: 'var(--accent-soft, rgba(59,130,246,0.12))',
+                borderRadius: '4px',
+              }
             : undefined,
-        fileName: entry.name,
-        folder: entry.isFolder,
-        meta,
-        selected: isSelected,
-        disabled: !pickable,
-        checked: tickable ? isSelected : undefined,
-        onCheck: tickable ? () => onToggle?.(entry) : undefined,
-        onClick: () => {
-          if (entry.isFolder) {
-            browser.showView('files');
-            onNavigate(entry.path);
-            return;
-          }
-          if (mode !== 'folder') onToggle?.(entry);
+          onDragStart:
+            mode === 'manage'
+              ? (e: DragEvent<HTMLDivElement>) => {
+                  const paths = dragEntries.map((x) => x.path);
+                  e.dataTransfer?.setData(DRAG_PATHS_MIME, JSON.stringify(paths));
+                  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+                }
+              : undefined,
+          onDragOver:
+            mode === 'manage' && entry.isFolder && onMoveEntries
+              ? (e: DragEvent<HTMLDivElement>) => {
+                  if (!e.dataTransfer?.types?.includes(DRAG_PATHS_MIME)) return;
+                  if (canMoveToFolder && !canMoveToFolder(dragEntries, entry.path)) return;
+                  e.preventDefault();
+                  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+                  if (dropTarget !== entry.path) setDropTarget(entry.path);
+                }
+              : undefined,
+          onDragLeave: () => {
+            if (dropTarget === entry.path) setDropTarget(null);
+          },
+          onDrop:
+            mode === 'manage' && entry.isFolder && onMoveEntries
+              ? (e: DragEvent<HTMLDivElement>) => {
+                  e.preventDefault();
+                  setDropTarget(null);
+                  const paths = parseDraggedPaths(e);
+                  const moving = paths
+                    .map((p) => byPath.get(p))
+                    .filter((x): x is DriveEntry => Boolean(x));
+                  const effective = moving.length ? moving : dragEntries;
+                  if (effective.length) onMoveEntries(effective, entry.path);
+                }
+              : undefined,
         },
-      });
+        h(ListRow, {
+          title: entry.name,
+          subtitle:
+            where || shareSelect
+              ? h(
+                  'span',
+                  { style: { display: 'inline-flex', gap: '0.5rem', alignItems: 'center' } },
+                  where,
+                  shareSelect,
+                )
+              : undefined,
+          fileName: entry.name,
+          folder: entry.isFolder,
+          meta,
+          selected: isSelected,
+          disabled: !pickable,
+          checked: tickable ? isSelected : undefined,
+          onCheck: tickable ? () => onToggle?.(entry) : undefined,
+          onClick: () => {
+            if (entry.isFolder) {
+              browser.showView('files');
+              onNavigate(entry.path);
+              return;
+            }
+            if (mode !== 'folder') onToggle?.(entry);
+          },
+        }),
+      );
     });
   }
 

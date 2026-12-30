@@ -34,6 +34,11 @@ interface SessionHost {
   attach(login: string | null): Promise<{ config: CryptPadConfig; user: string; tree: DriveTree }>;
   refreshDriveTree(login: string | null): Promise<DriveTree>;
   createFolder(login: string | null, path: string[], name: string): Promise<string[]>;
+  moveItem(
+    login: string | null,
+    fromPath: string[],
+    destinationPath: string[],
+  ): Promise<unknown>;
   deleteFile(login: string | null, path: string[]): Promise<void>;
   uploadFile(
     login: string | null,
@@ -164,6 +169,13 @@ export function initSessionHost(api: PluginHostApi): void {
     refreshDriveTree: (login: string | null) => run(login, refresh),
     createFolder: (login: string | null, path: string[], name: string) =>
       run(login, ({ session }) => session.createFolder(path, name)),
+    moveItem: (login: string | null, fromPath: string[], destinationPath: string[]) =>
+      run(login, async ({ session }) => {
+        if (typeof session.moveItem !== 'function') {
+          throw new CpError('unsupported', { detail: 'moveItem is not supported by session' });
+        }
+        return session.moveItem(fromPath, destinationPath);
+      }),
     deleteFile: (login: string | null, path: string[]) =>
       run(login, ({ session }) => session.deleteFile(path)),
     uploadFile: (
@@ -244,32 +256,47 @@ async function attach(host: SessionHost, login: string | null): Promise<SessionC
   let tree = structuredClone(first.tree);
   let closed = false;
 
+  const assertOpen = (): void => {
+    if (closed) throw new Error('Session is closed.');
+  };
+
   const refreshDriveTree = async (): Promise<DriveTree> => {
+    assertOpen();
     tree = structuredClone(await relay(() => host.refreshDriveTree(login)));
     return tree;
   };
 
   const session: ProxySession = {
     getDriveTree() {
-      if (closed) throw new Error('Session is closed.');
+      assertOpen();
       return tree;
     },
     refreshDriveTree,
     async createFolder(path, name) {
+      assertOpen();
       const res = await relay(() => host.createFolder(login, path, name));
       await refreshDriveTree();
       return [...res];
     },
+    async moveItem(fromPath, destinationPath) {
+      assertOpen();
+      const res = await relay(() => host.moveItem(login, fromPath, destinationPath));
+      await refreshDriveTree();
+      return res;
+    },
     async deleteFile(path) {
+      assertOpen();
       await relay(() => host.deleteFile(login, path));
       await refreshDriveTree();
     },
     async uploadFile(file, options) {
+      assertOpen();
       const res = await relay(() => host.uploadFile(login, file, options));
       await refreshDriveTree();
       return structuredClone(res);
     },
     async downloadFile(path) {
+      assertOpen();
       const file = await relay(() => host.downloadFile(login, path));
       // Sans cette copie, `instanceof Blob` serait faux dans cette frame.
       return new File([file], file.name, { type: file.type, lastModified: file.lastModified });
