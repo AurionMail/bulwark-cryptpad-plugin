@@ -25,6 +25,9 @@ export interface FolderTreeProps {
   selectedEntries: DriveEntry[];
   onSelectFolder: (path: string) => void;
   onDropEntries: (entries: DriveEntry[], targetFolder: string) => void;
+  onSelectTrash: () => void;
+  /** Rows dropped on the trash, as the dragged drive paths. */
+  onTrashPaths: (paths: string[]) => void;
   busy?: boolean;
 }
 
@@ -167,7 +170,7 @@ const STYLES = {
   } satisfies CSSProperties,
 };
 
-const TRASH_PATH = '/__trash__';
+export const TRASH_PATH = '/__trash__';
 /** Construit un arbre de dossiers à partir des entrées connues (cache + listing courant). */
 export function buildFolderTree(entries: DriveEntry[], homeLabel: string): FolderNode {
   const root: FolderNode = { path: '/', name: homeLabel, children: [] };
@@ -204,6 +207,8 @@ export function FolderTree({
   selectedEntries,
   onSelectFolder,
   onDropEntries,
+  onSelectTrash,
+  onTrashPaths,
   busy = false,
 }: FolderTreeProps): ReactNode {
   const t = api.i18n.t;
@@ -292,7 +297,7 @@ export function FolderTree({
         onDragOver: opts.droppable
           ? (e: DragEvent<HTMLDivElement>) => {
               if (!e.dataTransfer?.types?.includes('application/x-cryptpad-paths')) return;
-              if (!canAcceptDrop(opts.path)) return;
+              if (opts.path === TRASH_PATH ? busy : !canAcceptDrop(opts.path)) return;
               e.preventDefault();
               if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
               if (dropTarget !== opts.path) setDropTarget(opts.path);
@@ -307,6 +312,10 @@ export function FolderTree({
           ? (e: DragEvent<HTMLDivElement>) => {
               e.preventDefault();
               setDropTarget(null);
+              if (opts.path === TRASH_PATH) {
+                onTrashPaths(parseDraggedPaths(e));
+                return;
+              }
               const draggedPaths = new Set(parseDraggedPaths(e));
               const moving = selectedEntries.filter((entry) => draggedPaths.has(entry.path));
               const effective = moving.length ? moving : selectedEntries;
@@ -315,7 +324,8 @@ export function FolderTree({
           : undefined,
         onClick: () => {
           if (opts.disabled) return;
-          onSelectFolder(opts.path);
+          if (opts.path === TRASH_PATH) onSelectTrash();
+          else onSelectFolder(opts.path);
         },
       },
       h(
@@ -440,7 +450,7 @@ export function FolderTree({
       'aria-label': t('browser.folders'),
       style: STYLES.nav,
     },
-    // Section principale : Accueil + Corbeille (placeholder)
+    // Section principale : Accueil + Corbeille
     h(
       'div',
       null,
@@ -473,8 +483,7 @@ export function FolderTree({
               path: TRASH_PATH,
               label: t('files.trash') || 'Trash',
               icon: 'trash',
-              disabled: true,
-              droppable: false,
+              droppable: true,
             }),
           ]
         : null,

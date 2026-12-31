@@ -36,10 +36,12 @@ interface SessionHost {
   createFolder(login: string | null, path: string[], name: string): Promise<string[]>;
   moveItem(
     login: string | null,
-    fromPath: string[],
+    fromPaths: string[] | string[][],
     destinationPath: string[],
   ): Promise<unknown>;
-  deleteFile(login: string | null, path: string[]): Promise<void>;
+  trashItem(login: string | null, paths: string[] | string[][]): Promise<void>;
+  renameFile(login: string | null, path: string[], newName: string): Promise<void>;
+  deleteFile(login: string | null, paths: string[] | string[][]): Promise<void>;
   uploadFile(
     login: string | null,
     file: File | Blob,
@@ -169,15 +171,19 @@ export function initSessionHost(api: PluginHostApi): void {
     refreshDriveTree: (login: string | null) => run(login, refresh),
     createFolder: (login: string | null, path: string[], name: string) =>
       run(login, ({ session }) => session.createFolder(path, name)),
-    moveItem: (login: string | null, fromPath: string[], destinationPath: string[]) =>
+    moveItem: (login: string | null, fromPath: string[] | string[][], destinationPath: string[]) =>
       run(login, async ({ session }) => {
         if (typeof session.moveItem !== 'function') {
           throw new CpError('unsupported', { detail: 'moveItem is not supported by session' });
         }
         return session.moveItem(fromPath, destinationPath);
       }),
-    deleteFile: (login: string | null, path: string[]) =>
-      run(login, ({ session }) => session.deleteFile(path)),
+    trashItem: (login: string | null, paths: string[] | string[][]) =>
+      run(login, ({ session }) => session.trashItem(paths)),
+    renameFile: (login: string | null, path: string[], newName: string) =>
+      run(login, ({ session }) => session.renameFile(path, newName)),
+    deleteFile: (login: string | null, paths: string[] | string[][]) =>
+      run(login, ({ session }) => session.deleteFile(paths)),
     uploadFile: (
       login: string | null,
       file: File | Blob,
@@ -283,6 +289,16 @@ async function attach(host: SessionHost, login: string | null): Promise<SessionC
       const res = await relay(() => host.moveItem(login, fromPath, destinationPath));
       await refreshDriveTree();
       return res;
+    },
+    async trashItem(paths) {
+      assertOpen();
+      await relay(() => host.trashItem(login, paths));
+      await refreshDriveTree();
+    },
+    async renameFile(path, newName) {
+      assertOpen();
+      await relay(() => host.renameFile(login, path, newName));
+      await refreshDriveTree();
     },
     async deleteFile(path) {
       assertOpen();

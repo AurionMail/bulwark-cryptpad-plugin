@@ -26,6 +26,8 @@ type ProxyAction =
   | 'getDriveTree'
   | 'createFolder'
   | 'moveItem'
+  | 'trashItem'
+  | 'renameFile'
   | 'deleteFile'
   | 'uploadFile'
   | 'downloadFile'
@@ -256,15 +258,23 @@ export async function openProxySession({
         if (!closed) await session.refreshDriveTree?.();
         return res;
       },
+      async trashItem(path) {
+        assertOpen();
+        await bridge.call<{ ok: true }>('trashItem', { path });
+        if (!closed) await session.refreshDriveTree?.();
+      },
+      async renameFile(path, newName) {
+        assertOpen();
+        await bridge.call<{ ok: true }>('renameFile', { path, newName });
+        if (!closed) await session.refreshDriveTree?.();
+      },
       async deleteFile(path) {
         assertOpen();
         await bridge.call<{ ok: true }>('deleteFile', { path });
         if (!closed) await session.refreshDriveTree?.();
       },
-      async moveItem(fromPath: string[], destinationPath: string[]) {
+      async moveItem(fromPath, destinationPath) {
         assertOpen();
-        console.log(fromPath)
-        console.log(destinationPath)
         const res = await bridge.call<unknown>('moveItem', { fromPath, destinationPath });
         if (!closed) await session.refreshDriveTree?.();
         return res;

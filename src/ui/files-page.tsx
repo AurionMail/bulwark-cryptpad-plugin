@@ -1,6 +1,7 @@
 // The CryptPad page (api.ui.setPages, slot "app-page"), laid out like the
 // Files app: a toolbar with the path, search and actions, the files below.
-// Upload, download, share, move, delete, and attach a file to a new message.
+// Upload, download, share, rename, move, trash, restore, delete, and attach a
+// file to a new message.
 
 import {
   createElement as h,
@@ -16,10 +17,12 @@ import {
   Alert,
   Button,
   EmptyState,
+  List,
   ListRow,
   Page,
   ProgressBar,
   RowAction,
+  Skeleton,
   Stack,
   Text,
   Toolbar,
@@ -32,6 +35,7 @@ import {
   createClient,
   type CryptPadClient,
   normalizeFolderPath,
+  type TrashEntry,
 } from '../lib/client.js';
 import { CpError, errorText, isSwitched } from '../lib/errors.js';
 import {
@@ -46,7 +50,7 @@ import { uploadInto } from '../lib/save.js';
 import type { DriveEntry } from '../lib/types.js';
 import { BrowserList, browserBar, useBrowser } from './browser.js';
 import { ConnectionEmpty, useConnection } from './connection-ui.js';
-import { FolderTree } from './components/tree.js';
+import { FolderTree, TRASH_PATH } from './components/tree.js';
 import { PerLogin } from './per-login.js';
 import type { ConnectionState } from './types.js';
 import { openCryptpadSession } from '../lib/broadcast/master-plugin-aurion.js';
@@ -170,6 +174,9 @@ function FilesBrowser({ api, client, connection }: FilesBrowserProps): ReactNode
   const [busy, setBusy] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [trashOpen, setTrashOpen] = useState(false);
+  // null while loading.
+  const [trash, setTrash] = useState<TrashEntry[] | null>(null);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
   const controllers = useRef(new Map<string, AbortController>());
@@ -197,13 +204,8 @@ useEffect(() => {
     try {
       const all = await client.listFolders(); // ou via getSession / drive()
       if (cancelled || !all) return;
-      setKnownFolders((prev) => {
-        const next = new Map(prev);
-        for (const folder of all) {
-          next.set(normalizeFolderPath(folder.path), folder);
-        }
-        return next;
-      });
+      // Replace, so that moved, renamed or removed folders leave the tree.
+      setKnownFolders(new Map(all.map((f) => [normalizeFolderPath(f.path), f])));
     } catch {
       /* garde knownFolders existant en cas d'erreur ponctuelle */
     }
@@ -231,6 +233,7 @@ useEffect(() => {
   };
 
   const navigate = (p: string): void => {
+    setTrashOpen(false);
     setPath(normalizeFolderPath(p));
     setSelected(new Map());
   };
@@ -315,63 +318,219 @@ useEffect(() => {
     });
   };
 
+  useEffect(() => {
+    if (!trashOpen) return undefined;
+    let cancelled = false;
+    client.listTrash(api.i18n.getLocale?.()).then(
+      (items) => {
+        if (!cancelled) setTrash(items);
+      },
+      (err: unknown) => {
+        if (cancelled) return;
+        setTrash([]);
+        fail(err);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [client, trashOpen, reloadKey]);
+
+  const openTrash = (): void => {
+    setTrash(null);
+    setSelected(new Map());
+    setTrashOpen(true);
+    setReloadKey((k) => k + 1);
+  };
+
+  /** One change to the drive: the selection and listings are stale afterwards, even on failure. */
+  const change = (kind: string, fn: () => Promise<void>): Promise<void> =>
+    run(kind, async () => {
+      try {
+        await fn();
+      } finally {
+        setSelected(new Map());
+        setReloadKey((k) => k + 1);
+      }
+    });
+
   const handleMove = async (entries: DriveEntry[], targetFolder: string): Promise<void> => {
     const dest = normalizeFolderPath(targetFolder);
-    await run('move', async () => {
-      const res = await client.moveMany(entries, dest);
-      if (res.succeeded.length) {
-        setSelected((prev) => {
-          const next = new Map(prev);
-          for (const item of res.succeeded) next.delete(item.path);
-          return next;
-        });
-        setReloadKey((k) => k + 1);
-        api.toast?.info?.(t('files.movedCount', { count: res.succeeded.length, folder: dest }));
-      }
-      for (const item of res.failed) {
-        fail(item.error);
-      }
+    await change('move', async () => {
+      const count = await client.moveMany(entries, dest);
+      api.toast?.info?.(t('files.movedCount', { count, folder: dest }));
     });
   };
 
+  // The host draws the dialogs: window.prompt and window.confirm are ignored in
+  // the plugin's sandboxed frame.
+  const askText = async (
+    title: string,
+    message: string,
+    placeholder: string,
+    confirmLabel: string,
+  ): Promise<string> => {
+    const answer = await api.ui.prompt({
+      title,
+      message,
+      confirmLabel,
+      cancelLabel: t('common.cancel'),
+      fields: [{ name: 'name', label: title, placeholder, required: true }],
+    });
+    return answer?.name?.trim() ?? '';
+  };
+
   const promptMove = async (entries: DriveEntry[]): Promise<void> => {
-    if (!entries.length || typeof window === 'undefined') return;
-    const raw = window.prompt(t('files.movePrompt', { count: entries.length }), path);
-    if (!raw) return;
-    await handleMove(entries, raw.trim());
+    if (!entries.length) return;
+    try {
+      const folder = await askText(
+        t('files.move'),
+        t('files.movePrompt', { count: entries.length }),
+        path,
+        t('files.move'),
+      );
+      if (folder) await handleMove(entries, folder);
+    } catch (err) {
+      fail(err);
+    }
+  };
+
+  const promptRename = async (entry: DriveEntry): Promise<void> => {
+    await run('rename', async () => {
+      const currentName = await client.editableName(entry);
+      const name = await askText(
+        t('files.rename'),
+        t('files.renameCurrent', { name: currentName }),
+        currentName,
+        t('files.rename'),
+      );
+      if (!name || name === currentName) return;
+      await client.rename(entry, name);
+      setSelected(new Map());
+      setReloadKey((k) => k + 1);
+    });
+  };
+
+  const handleTrash = async (entries: DriveEntry[]): Promise<void> => {
+    if (!entries.length) return;
+    await change('trash', async () => {
+      await client.trashMany(entries);
+      api.toast?.info?.(t('files.trashedCount', { count: entries.length }));
+    });
+  };
+
+  const trashPaths = (paths: string[]): void => {
+    const listed = new Map(
+      [...knownFolders.values(), ...browser.entries, ...selected.values()].map((e) => [e.path, e]),
+    );
+    void handleTrash(
+      paths.map((p) => listed.get(p)).filter((e): e is DriveEntry => Boolean(e)),
+    );
+  };
+
+  const handleRestore = async (entries: TrashEntry[]): Promise<void> => {
+    await change('restore', async () => {
+      const { restored, errors } = await client.restoreMany(entries);
+      if (restored) api.toast?.info?.(t('files.restoredCount', { count: restored }));
+      errors.forEach(fail);
+    });
   };
 
   const handleDelete = async (entries: DriveEntry[]): Promise<void> => {
     if (!entries.length) return;
-    const canConfirm = typeof window !== 'undefined' && typeof window.confirm === 'function';
-    const ok = canConfirm
-      ? window.confirm(t('files.confirmDelete', { count: entries.length }))
-      : true;
+    let ok = false;
+    try {
+      ok = await api.ui.confirm({
+        title: t('files.deleteForever'),
+        message: t('files.confirmDelete', { count: entries.length }),
+        confirmLabel: t('files.deleteForever'),
+        cancelLabel: t('common.cancel'),
+        danger: true,
+      });
+    } catch (err) {
+      fail(err);
+    }
     if (!ok) return;
 
-    await run('delete', async () => {
-      const res = await client.removeMany(entries);
-      if (res.succeeded.length) {
-        setSelected((prev) => {
-          const next = new Map(prev);
-          for (const item of res.succeeded) next.delete(item.path);
-          return next;
-        });
-        setReloadKey((k) => k + 1);
-        api.toast?.info?.(t('files.deletedCount', { count: res.succeeded.length }));
-      }
-      for (const item of res.failed) {
-        fail(item.error);
-      }
+    await change('delete', async () => {
+      if (trashOpen) await client.deleteTrash(entries as TrashEntry[]);
+      else await client.removeMany(entries);
+      api.toast?.info?.(t('files.deletedCount', { count: entries.length }));
     });
   };
+
+  const toggle = (entry: DriveEntry): void =>
+    setSelected((prev) => {
+      const next = new Map(prev);
+      if (next.has(entry.path)) next.delete(entry.path);
+      else next.set(entry.path, entry);
+      return next;
+    });
 
   const selectedEntries = useMemo(() => [...selected.values()], [selected]);
   const current = selectedEntries[0] ?? null;
   const file = selectedEntries.length === 1 && current && !current.isFolder ? current : null;
 
+  const deleteButton = h(ToolbarButton, {
+    icon: 'x',
+    label: t('files.deleteForever'),
+    compact: narrow,
+    busy: busy === 'delete',
+    disabled: Boolean(busy),
+    onClick: () => void handleDelete(selectedEntries),
+  });
+
   let toolbar: ReactNode;
-  if (selectedEntries.length > 0) {
+  if (trashOpen) {
+    toolbar = h(
+      Toolbar,
+      null,
+      narrow
+        ? h(ToolbarButton, {
+            icon: 'folder-tree',
+            label: t('browser.folders'),
+            compact: true,
+            active: treeOpen,
+            onClick: () => setTreeOpen((v) => !v),
+          })
+        : null,
+      h(
+        Text,
+        { weight: 'medium', truncate: true },
+        selectedEntries.length
+          ? t('files.selectedCount', { count: selectedEntries.length })
+          : t('files.trash'),
+      ),
+      selectedEntries.length
+        ? [
+            h(ToolbarButton, {
+              key: 'clear',
+              icon: 'x',
+              label: t('files.clearSelection'),
+              compact: true,
+              onClick: () => setSelected(new Map()),
+            }),
+            h(ToolbarButton, {
+              key: 'restore',
+              icon: 'arrow-back-up',
+              label: t('files.restore'),
+              compact: narrow,
+              busy: busy === 'restore',
+              disabled: Boolean(busy),
+              onClick: () => void handleRestore(selectedEntries as TrashEntry[]),
+            }),
+            h('span', { key: 'delete' }, deleteButton),
+          ]
+        : null,
+      h(ToolbarSpacer, null),
+      h(ToolbarButton, {
+        icon: 'refresh',
+        label: t('files.refresh'),
+        compact: true,
+        onClick: () => setReloadKey((k) => k + 1),
+      }),
+    );
+  } else if (selectedEntries.length > 0) {
     toolbar = h(
       Toolbar,
       null,
@@ -394,14 +553,25 @@ useEffect(() => {
         disabled: Boolean(busy),
         onClick: () => void promptMove(selectedEntries),
       }),
+      selectedEntries.length === 1 && current
+        ? h(ToolbarButton, {
+            icon: 'pencil',
+            label: t('files.rename'),
+            compact: narrow,
+            busy: busy === 'rename',
+            disabled: Boolean(busy),
+            onClick: () => void promptRename(current),
+          })
+        : null,
       h(ToolbarButton, {
         icon: 'trash',
-        label: t('files.delete'),
+        label: t('files.moveToTrash'),
         compact: narrow,
-        busy: busy === 'delete',
+        busy: busy === 'trash',
         disabled: Boolean(busy),
-        onClick: () => void handleDelete(selectedEntries),
+        onClick: () => void handleTrash(selectedEntries),
       }),
+      deleteButton,
       file && canDownload(file)
         ? h(ToolbarButton, {
             icon: 'download',
@@ -562,11 +732,34 @@ useEffect(() => {
     ],
   });
 
+  const trashList =
+    trash === null
+      ? h(Skeleton, { lines: 6, label: t('browser.loading') })
+      : trash.length === 0
+        ? h(EmptyState, { icon: 'trash', title: t('files.trashEmpty') })
+        : h(
+            List,
+            { label: t('files.trash') },
+            trash.map((entry) =>
+              h(ListRow, {
+                key: entry.path,
+                title: entry.name,
+                fileName: entry.name,
+                folder: entry.isFolder,
+                subtitle: [t('browser.home'), ...entry.originalKeys.slice(1)].join(' / '),
+                selected: selected.has(entry.path),
+                checked: selected.has(entry.path),
+                onCheck: () => toggle(entry),
+                onClick: () => toggle(entry),
+              }),
+            ),
+          );
+
   return h(
     'div',
     {
       onDragOver: (e: DragEvent<HTMLDivElement>) => {
-        if (e.dataTransfer?.types?.includes('Files')) {
+        if (!trashOpen && e.dataTransfer?.types?.includes('Files')) {
           e.preventDefault();
           setDragging(true);
         }
@@ -575,7 +768,7 @@ useEffect(() => {
       onDrop: (e: DragEvent<HTMLDivElement>) => {
         e.preventDefault();
         setDragging(false);
-        if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
+        if (!trashOpen && e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
       },
       style: {
             minHeight: "100%",
@@ -613,8 +806,13 @@ useEffect(() => {
           ? h(FolderTree, {
               api,
               entries: [...knownFolders.values()],
-              currentPath: path,
-              selectedEntries,
+              currentPath: trashOpen ? TRASH_PATH : path,
+              selectedEntries: trashOpen ? [] : selectedEntries,
+              onSelectTrash: () => {
+                openTrash();
+                if (narrow) setTreeOpen(false);
+              },
+              onTrashPaths: trashPaths,
               busy: Boolean(busy),
               onSelectFolder: (target: string) => {
                 browser.showView('files');
@@ -628,25 +826,21 @@ useEffect(() => {
         h(
           'div',
           { style: { flex: 1, minWidth: 0, overflowY: 'hidden', } },// minHeight: "100dvh"
-          h(BrowserList, {
-            api,
-            browser,
-            mode: 'manage',
-            selected,
-            columns: true,
-            empty,
-            before: uploads.length ? uploads : null,
-            onNavigate: navigate,
-            canMoveToFolder: (entries, dest) => entries.some((e) => canMoveEntry(e, dest)),
-            onMoveEntries: (entries, dest) => void handleMove(entries, dest),
-            onToggle: (entry) =>
-              setSelected((prev) => {
-                const next = new Map(prev);
-                if (next.has(entry.path)) next.delete(entry.path);
-                else next.set(entry.path, entry);
-                return next;
+          trashOpen
+            ? trashList
+            : h(BrowserList, {
+              api,
+              browser,
+              mode: 'manage',
+              selected,
+              columns: true,
+              empty,
+              before: uploads.length ? uploads : null,
+              onNavigate: navigate,
+              canMoveToFolder: (entries, dest) => entries.some((e) => canMoveEntry(e, dest)),
+              onMoveEntries: (entries, dest) => void handleMove(entries, dest),
+  onToggle: toggle,
               }),
-          }),
         ),
       ),
     ),

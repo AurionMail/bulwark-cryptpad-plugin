@@ -310,7 +310,8 @@ export function BrowserList({
           : undefined;
       const parent = parentPath(entry.path);
       const where = flat ? (parent === '/' ? t('browser.home') : parent) : undefined;
-      const tickable = (mode === 'files' || mode === 'manage') && !entry.isFolder;
+      // The Files page acts on folders too; the file picker only ticks files.
+      const tickable = mode === 'manage' || (mode === 'files' && !entry.isFolder);
       const hasRoLink = !entry.isFolder && entry.roHref !== undefined;
       const shareMode: ShareAccessMode = shareModes?.get(entry.path) ?? 'ro';
       const isDropOver = mode === 'manage' && entry.isFolder && dropTarget === entry.path;

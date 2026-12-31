@@ -13,14 +13,27 @@ import type {
 
 // Le drive CryptPad de l'utilisateur, sous l'interface qu'attend le plugin.
 
+interface TrashRecord {
+  element: unknown;
+  path: string[];
+}
+
 export interface UploadOptions {
   onProgress?: (loaded: number, total: number) => void;
   signal?: AbortSignal;
 }
 
-export interface BatchResult {
-  succeeded: DriveEntry[];
-  failed: Array<{ entry: DriveEntry; error: unknown }>;
+/** A top-level item of the CryptPad trash. `keys` is ['trash', name, index, 'element']. */
+export interface TrashEntry extends DriveEntry {
+  /** Drive path of the folder the item was in. */
+  originalKeys: string[];
+  /** The raw trash record, to detect that the index now points elsewhere. */
+  signature: string;
+}
+
+export interface RestoreResult {
+  restored: number;
+  errors: unknown[];
 }
 
 export function normalizeFolderPath(path: string): string {
@@ -49,10 +62,18 @@ export interface CryptPadClient {
   names(path: string): Promise<string[]>;
   download(entry: Pick<DriveEntry, 'path'>): Promise<File>;
   upload(path: string, file: File | Blob, options?: UploadOptions): Promise<UploadFileResult>;
-  move(fromPath: string, destinationPath: string): Promise<void>;
-  moveMany(entries: DriveEntry[], destinationPath: string): Promise<BatchResult>;
+  /** Moves all the entries in one call; resolves to how many were moved. */
+  moveMany(entries: DriveEntry[], destinationPath: string): Promise<number>;
+  trashMany(entries: DriveEntry[]): Promise<void>;
+  /** The name to offer in a rename prompt (without the extension added for documents). */
+  editableName(entry: DriveEntry): Promise<string>;
+  rename(entry: DriveEntry, newName: string): Promise<void>;
+  listTrash(locale?: string): Promise<TrashEntry[]>;
+  restoreMany(entries: TrashEntry[]): Promise<RestoreResult>;
+  deleteTrash(entries: TrashEntry[]): Promise<void>;
   remove(path: string): Promise<void>;
-  removeMany(entries: DriveEntry[]): Promise<BatchResult>;
+  /** Permanently deletes all the entries in one call. */
+  removeMany(entries: DriveEntry[]): Promise<void>;
   share(path: string, ro?: boolean): Promise<{ url: string; name: string }>;
   webUrl(entry: Pick<DriveEntry, 'isFolder' | 'href'>): string;
   joinPath: typeof joinPath;
@@ -88,6 +109,17 @@ export function createClient(api: PluginHostApi, conn: Pick<CryptPadConnection, 
       throw errorFromException(err);
     }
   };
+
+  /** Refuses to act if the trash changed since it was listed. */
+  async function checkTrash(selected: TrashEntry[]): Promise<SessionContext> {
+    const { ctx } = await drive({ refresh: true });
+    const trash = ctx.session.getDriveTree().trash ?? {};
+    for (const { keys, signature } of selected) {
+      const record = (trash[keys[1] ?? ''] as TrashRecord[] | undefined)?.[Number(keys[2])];
+      if (JSON.stringify(record) !== signature) throw new CpError('not_found');
+    }
+    return ctx;
+  }
 
   const client: CryptPadClient = {
     origin,
@@ -188,38 +220,89 @@ export function createClient(api: PluginHostApi, conn: Pick<CryptPadConnection, 
       return done;
     },
 
-    async move(fromPath, destinationPath) {
-      const dest = normalizePath(destinationPath);
-      const { ctx, entries } = await drive();
-      const entry = entries.get(normalizePath(fromPath));
-      if (!entry) throw new CpError('not_found');
-      if (!canMoveEntry(entry, dest)) {
-        throw new CpError('unknown', { detail: `Invalid destination: ${dest}` });
-      }
-      const targetFolder = entries.get(dest);
-      if (!targetFolder?.isFolder) throw new CpError('not_found');
-      if (typeof ctx.session.moveItem !== 'function') {
-        throw new CpError('unsupported', { detail: 'moveItem is not supported by session.' });
-      }
-      console.log(entry.keys, targetFolder.keys);
-      return guard(async () => ctx.session.moveItem(entry.keys, targetFolder.keys));
-    },
-
     async moveMany(entries, destinationPath) {
       const dest = normalizePath(destinationPath);
-      const succeeded: DriveEntry[] = [];
-      const failed: Array<{ entry: DriveEntry; error: unknown }> = [];
+      const { ctx, entries: index } = await drive({ refresh: true });
+      const target = index.get(dest);
+      if (!target?.isFolder) throw new CpError('not_found');
+      const moving = entries.filter((entry) => canMoveEntry(entry, dest));
+      if (!moving.length) {
+        throw new CpError('unknown', { detail: `Invalid destination: ${dest}` });
+      }
+      await guard(() => ctx.session.moveItem(moving.map((e) => e.keys), target.keys));
+      return moving.length;
+    },
 
-      for (const entry of entries) {
+    async trashMany(entries) {
+      const { ctx } = await drive();
+      await guard(() => ctx.session.trashItem(entries.map((e) => e.keys)));
+    },
+
+    async editableName(entry) {
+      if (entry.isFolder) return entry.keys[entry.keys.length - 1] ?? entry.name;
+      const { ctx } = await drive();
+      const data = ctx.session.getDriveTree().filesData?.[String(entry.fileId)];
+      return data?.filename || data?.title || entry.name;
+    },
+
+    async rename(entry, newName) {
+      const { ctx } = await drive();
+      await guard(() => ctx.session.renameFile(entry.keys, newName));
+    },
+
+    async listTrash(locale) {
+      const { ctx } = await drive({ refresh: true });
+      const tree = ctx.session.getDriveTree();
+      const found: TrashEntry[] = [];
+      for (const [key, records] of Object.entries(tree.trash ?? {})) {
+        if (!Array.isArray(records)) continue;
+        (records as TrashRecord[]).forEach((record, i) => {
+          const isFolder = record.element !== null && typeof record.element === 'object';
+          const data = isFolder ? undefined : tree.filesData?.[String(record.element)];
+          // Shared folders have no file data: the proxy does not handle them.
+          if (!isFolder && !data) return;
+          const keys = ['trash', key, String(i), 'element'];
+          found.push({
+            path: JSON.stringify(keys),
+            name: isFolder ? key : data?.filename || data?.title || 'file',
+            isFolder,
+            keys,
+            size: 0,
+            type: data?.fileType ?? '',
+            modified: data?.ctime || data?.atime || 0,
+            originalKeys: record.path,
+            signature: JSON.stringify(record),
+          });
+        });
+      }
+      return sortEntries(found, locale) as TrashEntry[];
+    },
+
+    async restoreMany(entries) {
+      const ctx = await checkTrash(entries);
+      // Removing an item shifts the higher indexes of the same name: go backwards.
+      const ordered = [...entries].sort((a, b) => Number(b.keys[2]) - Number(a.keys[2]));
+      const result: RestoreResult = { restored: 0, errors: [] };
+      for (const entry of ordered) {
+        // Back to where it was, or to the root if that folder is gone.
+        let node: unknown = ctx.session.getDriveTree().root;
+        for (const key of entry.originalKeys.slice(1)) {
+          node = (node as Record<string, unknown> | undefined)?.[key];
+        }
+        const target = node && typeof node === 'object' ? entry.originalKeys : ['root'];
         try {
-          await client.move(entry.path, dest);
-          succeeded.push(entry);
+          await guard(() => ctx.session.moveItem([entry.keys], target));
+          result.restored++;
         } catch (error) {
-          failed.push({ entry, error });
+          result.errors.push(error);
         }
       }
+      return result;
+    },
 
-      return { succeeded, failed };
+    async deleteTrash(entries) {
+      const ctx = await checkTrash(entries);
+      await guard(() => ctx.session.deleteFile(entries.map((e) => e.keys)));
     },
 
     /** Retire le fichier du drive (les liens déjà donnés ne sont pas révoqués). */
@@ -229,19 +312,8 @@ export function createClient(api: PluginHostApi, conn: Pick<CryptPadConnection, 
     },
 
     async removeMany(entries) {
-      const succeeded: DriveEntry[] = [];
-      const failed: Array<{ entry: DriveEntry; error: unknown }> = [];
-
-      for (const entry of entries) {
-        try {
-          await client.remove(entry.path);
-          succeeded.push(entry);
-        } catch (error) {
-          failed.push({ entry, error });
-        }
-      }
-
-      return { succeeded, failed };
+      const { ctx } = await drive();
+      await guard(() => ctx.session.deleteFile(entries.map((e) => e.keys)));
     },
 
     /** Le lien CryptPad du fichier : la clé est dedans, quiconque l'a peut lire. */

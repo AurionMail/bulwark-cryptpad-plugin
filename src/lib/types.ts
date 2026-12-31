@@ -104,11 +104,14 @@ export interface ProxySession {
   getDriveTree(): DriveTree;
   refreshDriveTree?: () => Promise<DriveTree>;
   createFolder(path: string[], name: string): Promise<string[]>;
-  deleteFile(path: string[]): Promise<void>;
+  /** Permanent deletion; one drive path or several. */
+  deleteFile(paths: string[] | string[][]): Promise<void>;
+  trashItem(paths: string[] | string[][]): Promise<void>;
+  renameFile(path: string[], newName: string): Promise<void>;
   uploadFile(file: File | Blob, options: UploadFileOptions): Promise<UploadFileResult>;
   downloadFile(path: string[]): Promise<File>;
   close(): void;
-  moveItem(fromPath: string[], destinationPath: string[]) :void
+  moveItem(fromPaths: string[] | string[][], destinationPath: string[]): Promise<unknown>;
 }
 
 export interface SessionContext {
@@ -202,9 +205,18 @@ export interface PromptField {
 
 export interface PromptOptions {
   title: string;
+  message?: string;
   confirmLabel: string;
   cancelLabel: string;
   fields: PromptField[];
+}
+
+export interface ConfirmOptions {
+  title: string;
+  message?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  danger?: boolean;
 }
 
 export interface OpenDialogOptions {
@@ -303,6 +315,8 @@ export interface PluginHostApi {
     }): Promise<void>;
     prompt(options: PromptOptions): Promise<{ name?: string } | null | undefined>;
     openDialog(options: OpenDialogOptions): Promise<unknown>;
+    /** The host's own dialog; `window.confirm` is unavailable in the sandboxed frame. */
+    confirm(options: ConfirmOptions): Promise<boolean>;
     setOfferedSlots(slots: unknown): Promise<void> | void;
     openExternalUrl(url: string): void;
     setActions?(surface: string, actions: ActionDescriptor[]): Promise<void>;
