@@ -42,7 +42,7 @@ const STYLES = {
     borderRight: '1px solid var(--color-border, rgba(128, 128, 128, 0.2))',
     userSelect: 'none',
     paddingBottom: '8px',
-    backgroundColor : "var(--color-muted)"
+    backgroundColor : "var(--color-secondary)"
   } satisfies CSSProperties,
 
   sectionDivider: {
