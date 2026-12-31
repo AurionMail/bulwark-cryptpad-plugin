@@ -29,7 +29,7 @@
       "type": "string",
       "label": "config.public_url",
       "description": "config.public_url_help",
-      "placeholder": "https://cryptpad.example.com",
+      "placeholder": "https://pad.aurionmail.org",
       "pattern": "https?://\\S+",
       "default": ""
     },
@@ -37,6 +37,8 @@
       "type": "string",
       "label": "config.server_url",
       "description": "config.server_url_help",
+      "placeholder": "https://pad.aurionmail.org",
+      "pattern": "https?://\\S+",
       "default": ""
     },
     "loginSalt": {
