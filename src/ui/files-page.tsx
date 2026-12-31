@@ -161,6 +161,20 @@ interface FilesBrowserProps {
   connection: ConnectionState;
 }
 
+function useWindowHeight() {
+  const [height, setHeight] = useState(() =>
+    typeof window !== "undefined" ? window.innerHeight : 0
+  );
+
+  useEffect(() => {
+    const onResize = () => setHeight(window.innerHeight);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  return height;
+}
+
 function FilesBrowser({ api, client, connection }: FilesBrowserProps): ReactNode {
   const t = api.i18n.t;
   const narrow = useNarrow();
@@ -182,6 +196,7 @@ function FilesBrowser({ api, client, connection }: FilesBrowserProps): ReactNode
   const controllers = useRef(new Map<string, AbortController>());
   const pendingUploads = useRef<Set<string>>(new Set());
   const uploadQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const screenHeight = useWindowHeight();
 
   const browser = useBrowser({ api, client, path, reloadKey, onError: connection.report });
 
@@ -771,12 +786,12 @@ useEffect(() => {
         if (!trashOpen && e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
       },
       style: {
-            minHeight: "100%",
+            height: `${window.top?.innerHeight || 0}px`,// here we replace minHeight by height : screen height in px.
           },
     },
     h(
-      Page,
-      { flush: true },
+      'div',
+      { style: { height: `${window.top?.innerHeight || 0}px`, overflowY: 'scroll' } },
       h('input', {
         ref: inputRef,
         type: 'file',
@@ -800,6 +815,7 @@ useEffect(() => {
             flex: 1,
             minHeight: 0,
             alignItems: 'stretch',
+            height: `${(window.top?.innerHeight || 0) - 57}px`, // toolbar height
           },
         },
         !narrow || treeOpen
@@ -825,7 +841,7 @@ useEffect(() => {
           : null,
         h(
           'div',
-          { style: { flex: 1, minWidth: 0, overflowY: 'hidden', } },// minHeight: "100dvh"
+          { style: { flex: 1, minWidth: 0, overflowY: 'scroll', } },// minHeight: "100dvh"
           trashOpen
             ? trashList
             : h(BrowserList, {
